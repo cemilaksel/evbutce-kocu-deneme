@@ -10,7 +10,7 @@ import {
   Coffee,
   Clock,
 } from 'lucide-react';
-import { StatusLevel } from '../../core/engine/summary';
+import { StatusLabelKey, StatusLevel } from '../../core/engine/summary';
 import { formatMoney } from '../../core/money';
 import { t } from '../../i18n/t';
 import { BarChart } from '../../shared/ui/BarChart';
@@ -24,12 +24,18 @@ export interface DashboardViewProps {
   onGoToSettings: () => void;
 }
 
-function StatusLabel({ level }: { level: StatusLevel }) {
+function StatusLabel({
+  level,
+  labelKey,
+}: {
+  level: StatusLevel;
+  labelKey?: StatusLabelKey;
+}) {
   if (level === 'red') {
     return (
       <span className="inline-flex items-center gap-1.5 text-sm font-bold text-red-700">
         <AlertCircle className="w-4 h-4 shrink-0" />
-        <span>{t('status.overrun')}</span>
+        <span>{t(labelKey ?? 'status.overrun')}</span>
       </span>
     );
   }
@@ -37,14 +43,22 @@ function StatusLabel({ level }: { level: StatusLevel }) {
     return (
       <span className="inline-flex items-center gap-1.5 text-sm font-bold text-amber-800">
         <AlertTriangle className="w-4 h-4 shrink-0" />
-        <span>{t('status.warning')}</span>
+        <span>{t(labelKey ?? 'status.warning')}</span>
+      </span>
+    );
+  }
+  if (level === 'gray') {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-600">
+        <Clock className="w-4 h-4 shrink-0" />
+        <span>{t(labelKey ?? 'status.fixedPending')}</span>
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-800">
       <CheckCircle2 className="w-4 h-4 shrink-0" />
-      <span>{t('status.good')}</span>
+      <span>{t(labelKey ?? 'status.good')}</span>
     </span>
   );
 }
@@ -271,7 +285,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-3">
-                    <StatusLabel level={row.status} />
+                    <StatusLabel level={row.status} labelKey={row.statusLabelKey} />
                     {row.category.kind === 'variable' ? (
                       <button
                         type="button"

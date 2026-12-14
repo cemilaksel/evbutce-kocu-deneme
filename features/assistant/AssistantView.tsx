@@ -24,6 +24,12 @@ function AlertStyle(level: StatusLevel) {
       icon: <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />,
     };
   }
+  if (level === 'gray') {
+    return {
+      box: 'bg-slate-50 border-slate-200 text-slate-900',
+      icon: <Calendar className="w-5 h-5 text-slate-600 shrink-0 mt-0.5" />,
+    };
+  }
   return {
     box: 'bg-emerald-50 border-emerald-200 text-emerald-950',
     icon: <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />,

@@ -78,28 +78,31 @@ export class RuleBasedAssistant implements AssistantService {
       });
     }
 
-    // 2. Limitin %80'ini geçen değişken veya sabit kategori
-    const nearLimit = summary.categories.find(
-      (c) =>
-        c.category.kind === 'variable' &&
-        c.limitMinor > 0 &&
-        c.spentMinor >= c.limitMinor * 0.8
-    ) ??
+    // 2. Limitin %80'ini geçen değişken kategori veya limiti aşan (kırmızı) kategori
+    // Sabit giderler hiçbir zaman sarı uyarı olarak eklenmez.
+    const alertCategory =
       summary.categories.find(
-        (c) => c.limitMinor > 0 && c.overrunMinor > 0
+        (c) =>
+          c.category.kind === 'variable' &&
+          (c.status === 'red' || c.status === 'amber')
+      ) ??
+      summary.categories.find(
+        (c) => c.category.kind === 'fixed' && c.status === 'red'
       );
 
-    if (nearLimit && list.length < 3) {
+    if (alertCategory && list.length < 3) {
+      const alertLevel =
+        alertCategory.category.kind === 'fixed' ? 'red' : alertCategory.status;
       list.push({
-        id: `alert-cat-${nearLimit.category.id}`,
-        level: nearLimit.overrunMinor > 0 ? 'red' : 'amber',
+        id: `alert-cat-${alertCategory.category.id}`,
+        level: alertLevel,
         title: t('assistant.alertNearLimitTitle'),
         body: t('assistant.alertNearLimitBody', {
-          emoji: nearLimit.category.emoji,
-          category: nearLimit.category.name,
-          pct: nearLimit.spentPctOfLimit,
-          spent: formatMoney(nearLimit.spentMinor),
-          limit: formatMoney(nearLimit.limitMinor),
+          emoji: alertCategory.category.emoji,
+          category: alertCategory.category.name,
+          pct: alertCategory.spentPctOfLimit,
+          spent: formatMoney(alertCategory.spentMinor),
+          limit: formatMoney(alertCategory.limitMinor),
         }),
       });
     }

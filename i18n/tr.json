@@ -29,6 +29,9 @@
     "overrun": "Aşım Riski",
     "warning": "Sınıra Yakın",
     "good": "Bütçe İçinde",
+    "fixedOverrun": "Limit Aşıldı",
+    "fixedPaid": "Ödendi",
+    "fixedPending": "Ödeme Bekleniyor",
     "earlyEstimate": "Erken tahmin (ilk 7 gün)"
   },
   "insights": {
@@ -62,7 +65,7 @@
     "categoriesSimulateAction": "Simüle et",
     "categoriesEmpty": "Gider kategorisi bulunamadı. Bütçe sekmesinden ekleyebilirsiniz.",
     "trendTitle": "Son 8 Hafta Harcama Trendi",
-    "trendSubtitle": "Haftalık toplam gider tutarları",
+    "trendSubtitle": "Haftalık değişken harcamalar (kira, fatura, kredi hariç)",
     "trendEmpty": "Trend grafiği için henüz harcama verisi yok.",
     "leaksTitle": "Gizli Kayıplar (Son 30 Gün)",
     "leaksSubtitle": "Sık tekrar eden küçük harcamalar ve abonelikler",

@@ -1,11 +1,19 @@
 // core/engine/summary.ts — SAF TypeScript, React importu yok
 import { addDays, formatShortDateTr } from '../dates';
-import { BudgetData, Category, Forecast } from '../types';
+import { BudgetData, Category, CategoryKind, Forecast } from '../types';
 import { forecastMonthEnd } from './forecast';
 import { detectLeaks, LeakItem } from './leaks';
 import { weeklyTop, WeeklyTopResult } from './weekly';
 
-export type StatusLevel = 'red' | 'amber' | 'green';
+export type StatusLevel = 'red' | 'amber' | 'green' | 'gray';
+
+export type StatusLabelKey =
+  | 'status.overrun'
+  | 'status.warning'
+  | 'status.good'
+  | 'status.fixedOverrun'
+  | 'status.fixedPaid'
+  | 'status.fixedPending';
 
 export interface WeeklyTrendPoint {
   label: string;
@@ -22,6 +30,7 @@ export interface CategorySummaryRow {
   overrunMinor: number;
   spentPctOfLimit: number;
   status: StatusLevel;
+  statusLabelKey: StatusLabelKey;
 }
 
 export interface MonthSummary {
@@ -57,6 +66,31 @@ export function getStatusLevel(
   return 'green';
 }
 
+export function getCategoryStatus(
+  kind: CategoryKind,
+  spentMinor: number,
+  projectedMinor: number,
+  limitMinor: number
+): { level: StatusLevel; labelKey: StatusLabelKey } {
+  if (kind === 'fixed') {
+    if (spentMinor > limitMinor) {
+      return { level: 'red', labelKey: 'status.fixedOverrun' };
+    }
+    if (spentMinor === limitMinor) {
+      return { level: 'green', labelKey: 'status.fixedPaid' };
+    }
+    return { level: 'gray', labelKey: 'status.fixedPending' };
+  }
+
+  if (projectedMinor > limitMinor) {
+    return { level: 'red', labelKey: 'status.overrun' };
+  }
+  if (limitMinor > 0 && spentMinor >= limitMinor * 0.8) {
+    return { level: 'amber', labelKey: 'status.warning' };
+  }
+  return { level: 'green', labelKey: 'status.good' };
+}
+
 export function computeProjectedSavingsMinor(
   savingsGoalMinor: number,
   overrunMinor: number
@@ -69,13 +103,23 @@ export function computeWeeklyTrend(
   today: string,
   weeks = 8
 ): WeeklyTrendPoint[] {
+  const variableExpenseCategoryIds = new Set(
+    data.categories
+      .filter((c) => c.direction === 'expense' && c.kind === 'variable')
+      .map((c) => c.id)
+  );
+
   const points: WeeklyTrendPoint[] = [];
   for (let i = weeks - 1; i >= 0; i--) {
     const endDate = addDays(today, -i * 7);
     const startDate = addDays(endDate, -6);
     const amountMinor = data.transactions
       .filter(
-        (t) => t.direction === 'expense' && t.date >= startDate && t.date <= endDate
+        (t) =>
+          t.direction === 'expense' &&
+          variableExpenseCategoryIds.has(t.categoryId) &&
+          t.date >= startDate &&
+          t.date <= endDate
       )
       .reduce((sum, t) => sum + t.amountMinor, 0);
     points.push({
@@ -124,6 +168,12 @@ export function computeMonthSummary(data: BudgetData, today: string): MonthSumma
       const category = categoryMap.get(cf.categoryId)!;
       const spentPctOfLimit =
         cf.limitMinor > 0 ? Math.round((cf.spentMinor / cf.limitMinor) * 100) : 0;
+      const catStatus = getCategoryStatus(
+        category.kind,
+        cf.spentMinor,
+        cf.projectedMinor,
+        cf.limitMinor
+      );
       return {
         category,
         spentMinor: cf.spentMinor,
@@ -131,7 +181,8 @@ export function computeMonthSummary(data: BudgetData, today: string): MonthSumma
         limitMinor: cf.limitMinor,
         overrunMinor: cf.overrunMinor,
         spentPctOfLimit,
-        status: getStatusLevel(cf.overrunMinor, cf.spentMinor, cf.limitMinor),
+        status: catStatus.level,
+        statusLabelKey: catStatus.labelKey,
       };
     })
     .sort((a, b) => {

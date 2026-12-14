@@ -13,12 +13,14 @@ const FILL_CLASSES: Record<StatusLevel, string> = {
   red: 'bg-red-600',
   amber: 'bg-amber-600',
   green: 'bg-teal-700',
+  gray: 'bg-slate-400',
 };
 
 const PROJECTED_CLASSES: Record<StatusLevel, string> = {
   red: 'bg-red-200',
   amber: 'bg-amber-200',
   green: 'bg-teal-200',
+  gray: 'bg-slate-200',
 };
 
 export const ProgressBar: React.FC<ProgressBarProps> = ({
