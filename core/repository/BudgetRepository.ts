@@ -10,4 +10,6 @@ export interface BudgetRepository {
   setLastSeenWeek(weekKey: string): void;
   getLastMemberId(): string | null;
   setLastMemberId(memberId: string | null): void;
+  getPresentationMode(): boolean;
+  setPresentationMode(enabled: boolean): void;
 }

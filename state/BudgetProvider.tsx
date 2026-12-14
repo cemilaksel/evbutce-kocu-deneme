@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { AssistantService } from '../core/assistant/AssistantService';
 import { RuleBasedAssistant } from '../core/assistant/RuleBasedAssistant';
 import {
@@ -36,11 +36,13 @@ export interface BudgetContextValue {
   effectiveToday: string;
   summary: MonthSummary;
   isSeedMode: boolean;
+  presentationMode: boolean;
   lastMemberId: string | null;
   showWeeklySummaryCard: boolean;
   toast: ToastMessage | null;
   assistantService: AssistantService;
   setSelectedMonth: (month: string) => void;
+  togglePresentationMode: () => void;
   setLastMemberId: (memberId: string | null) => void;
   dismissWeeklySummary: () => void;
   showToast: (text: string, tone?: 'success' | 'error' | 'info') => void;
@@ -101,6 +103,21 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   });
 
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [presentationMode, setPresentationMode] = useState<boolean>(() =>
+    defaultRepository.getPresentationMode()
+  );
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('presentation-mode', presentationMode);
+  }, [presentationMode]);
+
+  const togglePresentationMode = useCallback(() => {
+    setPresentationMode((prev) => {
+      const next = !prev;
+      defaultRepository.setPresentationMode(next);
+      return next;
+    });
+  }, []);
 
   const showToast = useCallback(
     (text: string, tone: 'success' | 'error' | 'info' = 'success') => {
@@ -377,11 +394,13 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     effectiveToday,
     summary,
     isSeedMode,
+    presentationMode,
     lastMemberId,
     showWeeklySummaryCard,
     toast,
     assistantService: defaultAssistant,
     setSelectedMonth,
+    togglePresentationMode,
     setLastMemberId,
     dismissWeeklySummary,
     showToast,

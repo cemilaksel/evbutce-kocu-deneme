@@ -6,6 +6,7 @@ import { BudgetRepository } from './BudgetRepository';
 const STORAGE_KEY = 'evb_v1';
 const LAST_WEEK_KEY = 'evb_v1_last_week';
 const LAST_MEMBER_KEY = 'evb_v1_last_member';
+const PRESENTATION_KEY = 'evb_v1_presentation';
 
 function isValidBudgetData(raw: unknown): raw is BudgetData {
   if (!raw || typeof raw !== 'object') {
@@ -114,6 +115,22 @@ export class LocalStorageRepository implements BudgetRepository {
       } else {
         globalThis.localStorage?.removeItem(LAST_MEMBER_KEY);
       }
+    } catch {
+      // yoksay
+    }
+  }
+
+  getPresentationMode(): boolean {
+    try {
+      return globalThis.localStorage?.getItem(PRESENTATION_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  setPresentationMode(enabled: boolean): void {
+    try {
+      globalThis.localStorage?.setItem(PRESENTATION_KEY, enabled ? '1' : '0');
     } catch {
       // yoksay
     }

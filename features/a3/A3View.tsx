@@ -56,8 +56,8 @@ export const A3View: React.FC = () => {
         />
       </Card>
 
-      {/* Two-Column Classic A3 Layout (Left: Plan/Analyze, Right: Target/Do/Check/Act) */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 a3-print-grid">
+      {/* Two-Column Classic Paper A3 Layout (Desktop >=1024px & A3 Landscape Print) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 a3-print-grid">
         {/* LEFT COLUMN */}
         <div className="space-y-5">
           {/* Box 2: ARKA PLAN */}
@@ -67,19 +67,19 @@ export const A3View: React.FC = () => {
             </h2>
             <div className="grid grid-cols-3 gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3">
               <div>
-                <p className="text-xs font-medium text-slate-600">{t('a3.bgIncome')}</p>
+                <p className="text-sm font-medium text-slate-700">{t('a3.bgIncome')}</p>
                 <p className="text-base font-bold font-mono-nums text-slate-900">
                   {formatMoney(ctrl.summary.incomeMinor)}
                 </p>
               </div>
               <div>
-                <p className="text-xs font-medium text-slate-600">{t('a3.bgBudget')}</p>
+                <p className="text-sm font-medium text-slate-700">{t('a3.bgBudget')}</p>
                 <p className="text-base font-bold font-mono-nums text-slate-900">
                   {formatMoney(ctrl.summary.budgetMinor)}
                 </p>
               </div>
               <div>
-                <p className="text-xs font-medium text-slate-600">{t('a3.bgGoal')}</p>
+                <p className="text-sm font-medium text-slate-700">{t('a3.bgGoal')}</p>
                 <p className="text-base font-bold font-mono-nums text-teal-800">
                   {formatMoney(ctrl.summary.savingsGoalMinor)}
                 </p>
@@ -118,7 +118,7 @@ export const A3View: React.FC = () => {
             </h2>
             <div className="grid grid-cols-3 gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3">
               <div>
-                <p className="text-xs font-medium text-slate-600">
+                <p className="text-sm font-medium text-slate-700">
                   {t('a3.currentSpent')}
                 </p>
                 <p className="text-base font-bold font-mono-nums text-slate-900">
@@ -126,7 +126,7 @@ export const A3View: React.FC = () => {
                 </p>
               </div>
               <div>
-                <p className="text-xs font-medium text-slate-600">
+                <p className="text-sm font-medium text-slate-700">
                   {t('a3.currentProjected')}
                 </p>
                 <p className="text-base font-bold font-mono-nums text-slate-900">
@@ -134,7 +134,7 @@ export const A3View: React.FC = () => {
                 </p>
               </div>
               <div>
-                <p className="text-xs font-medium text-slate-600">
+                <p className="text-sm font-medium text-slate-700">
                   {t('a3.currentOverrun')}
                 </p>
                 <p
@@ -168,7 +168,7 @@ export const A3View: React.FC = () => {
                       </span>
                       <span className="font-mono-nums text-red-700 font-bold">
                         +{formatMoney(row.overrunMinor)}{' '}
-                        <span className="text-slate-500 font-normal text-sm">
+                        <span className="text-slate-700 font-normal text-sm">
                           ({formatMoney(row.projectedMinor)} / {formatMoney(row.limitMinor)})
                         </span>
                       </span>
@@ -260,7 +260,7 @@ export const A3View: React.FC = () => {
             </h2>
             <div className="grid grid-cols-3 gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3">
               <div>
-                <p className="text-xs font-medium text-slate-600">
+                <p className="text-sm font-medium text-slate-700">
                   {t('a3.targetBudgetLabel')}
                 </p>
                 <p className="text-base font-bold font-mono-nums text-slate-900">
@@ -268,7 +268,7 @@ export const A3View: React.FC = () => {
                 </p>
               </div>
               <div>
-                <p className="text-xs font-medium text-slate-600">
+                <p className="text-sm font-medium text-slate-700">
                   {t('a3.targetSavingsLabel')}
                 </p>
                 <p className="text-base font-bold font-mono-nums text-emerald-800">
@@ -276,7 +276,7 @@ export const A3View: React.FC = () => {
                 </p>
               </div>
               <div>
-                <p className="text-xs font-medium text-slate-600">
+                <p className="text-sm font-medium text-slate-700">
                   {t('a3.targetDateLabel')}
                 </p>
                 <p className="text-base font-bold font-mono-nums text-slate-900">
@@ -374,7 +374,7 @@ export const A3View: React.FC = () => {
                                     e.target.value as MeasureStatus
                                   )
                                 }
-                                className="min-h-[38px] px-2 text-sm bg-white border border-slate-300 rounded-lg no-print"
+                                className="min-h-[44px] px-2 text-sm bg-white border border-slate-300 rounded-lg no-print"
                               >
                                 <option value="planned">{t('a3.statusPlanned')}</option>
                                 <option value="doing">{t('a3.statusDoing')}</option>
@@ -493,7 +493,7 @@ export const A3View: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3">
               <div>
-                <p className="text-xs font-medium text-slate-600">
+                <p className="text-sm font-medium text-slate-700">
                   {t('a3.plannedSavingsLabel')}
                 </p>
                 <p className="text-xl font-bold font-mono-nums text-slate-900">
@@ -501,7 +501,7 @@ export const A3View: React.FC = () => {
                 </p>
               </div>
               <div>
-                <p className="text-xs font-medium text-red-800">
+                <p className="text-sm font-medium text-red-800">
                   {t('a3.actualSavingsLabel')}
                 </p>
                 <p className="text-xl font-bold font-mono-nums text-red-700">
@@ -510,7 +510,7 @@ export const A3View: React.FC = () => {
               </div>
             </div>
 
-            <p className="text-xs font-semibold text-red-700">
+            <p className="text-sm font-semibold text-red-700">
               {t('a3.redConventionHint')}
             </p>
 
@@ -524,14 +524,14 @@ export const A3View: React.FC = () => {
                   >
                     <span className="text-sm font-medium text-slate-800">
                       {cm.what}{' '}
-                      <span className="text-slate-500 font-mono-nums">
+                      <span className="text-slate-700 font-mono-nums">
                         ({formatMoney(cm.expectedSavingMinor)})
                       </span>
                     </span>
                     <div className="flex items-center gap-2 shrink-0">
                       <label
                         htmlFor={`actual-${cm.id}`}
-                        className="text-xs font-semibold text-red-700 whitespace-nowrap"
+                        className="text-sm font-semibold text-red-700 whitespace-nowrap"
                       >
                         {t('a3.actualSavingInputLabel')}:
                       </label>

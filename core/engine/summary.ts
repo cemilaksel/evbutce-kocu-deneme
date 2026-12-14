@@ -9,6 +9,7 @@ export type StatusLevel = 'red' | 'amber' | 'green' | 'gray';
 
 export type StatusLabelKey =
   | 'status.overrun'
+  | 'status.borderline'
   | 'status.warning'
   | 'status.good'
   | 'status.fixedOverrun'
@@ -52,6 +53,8 @@ export interface MonthSummary {
   weeklyTrend: WeeklyTrendPoint[];
 }
 
+const MIN_OVERRUN_RED_THRESHOLD_MINOR = 25_000; // 250 TL
+
 export function getStatusLevel(
   overrunMinor: number,
   spentMinor: number,
@@ -82,13 +85,36 @@ export function getCategoryStatus(
     return { level: 'gray', labelKey: 'status.fixedPending' };
   }
 
-  if (projectedMinor > limitMinor) {
+  const overrunMinor = projectedMinor - limitMinor;
+  const redThresholdMinor = Math.max(
+    Math.round(limitMinor * 0.1),
+    MIN_OVERRUN_RED_THRESHOLD_MINOR
+  );
+
+  if (overrunMinor > redThresholdMinor) {
     return { level: 'red', labelKey: 'status.overrun' };
+  }
+  if (overrunMinor > 0) {
+    return { level: 'amber', labelKey: 'status.borderline' };
   }
   if (limitMinor > 0 && spentMinor >= limitMinor * 0.8) {
     return { level: 'amber', labelKey: 'status.warning' };
   }
   return { level: 'green', labelKey: 'status.good' };
+}
+
+export function getCategoryUsageCountsLast30Days(
+  data: BudgetData,
+  today: string
+): Map<string, number> {
+  const windowStart = addDays(today, -29);
+  const counts = new Map<string, number>();
+  for (const tx of data.transactions) {
+    if (tx.date >= windowStart && tx.date <= today) {
+      counts.set(tx.categoryId, (counts.get(tx.categoryId) ?? 0) + 1);
+    }
+  }
+  return counts;
 }
 
 export function computeProjectedSavingsMinor(

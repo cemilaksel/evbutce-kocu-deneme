@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { getMonthEndDate } from '../../core/dates';
+import { formatShortDateTr, getMonthEndDate } from '../../core/dates';
 import { requiredCutPct, simulateCut } from '../../core/engine/simulate';
 import { formatMoney } from '../../core/money';
+import { withDativeSuffix } from '../../core/turkish';
 import { t } from '../../i18n/t';
 import { useBudget } from '../../state/BudgetProvider';
 
@@ -16,6 +17,9 @@ export function useDashboardController() {
     showToast,
   } = useBudget();
 
+  const [fixedExpanded, setFixedExpanded] = useState(false);
+  const [withinBudgetExpanded, setWithinBudgetExpanded] = useState(false);
+
   const variableExpenseCategories = useMemo(
     () =>
       data.categories.filter(
@@ -24,12 +28,46 @@ export function useDashboardController() {
     [data.categories]
   );
 
+  const attentionCategories = useMemo(
+    () =>
+      summary.categories
+        .filter((row) => row.status === 'red' || row.status === 'amber')
+        .sort((a, b) => {
+          if (b.overrunMinor !== a.overrunMinor) {
+            return b.overrunMinor - a.overrunMinor;
+          }
+          return b.spentPctOfLimit - a.spentPctOfLimit;
+        }),
+    [summary.categories]
+  );
+
+  const fixedCategories = useMemo(
+    () => summary.categories.filter((row) => row.category.kind === 'fixed'),
+    [summary.categories]
+  );
+
+  const paidFixedCount = useMemo(
+    () =>
+      fixedCategories.filter(
+        (row) => row.limitMinor > 0 && row.spentMinor >= row.limitMinor
+      ).length,
+    [fixedCategories]
+  );
+
+  const withinBudgetCategories = useMemo(
+    () =>
+      summary.categories.filter(
+        (row) => row.category.kind === 'variable' && row.status === 'green'
+      ),
+    [summary.categories]
+  );
+
   const defaultSimCategoryId = useMemo(() => {
-    const topVar = summary.topDeviatingCategories.find(
+    const topVar = attentionCategories.find(
       (c) => c.category.kind === 'variable'
     );
     return topVar?.category.id ?? variableExpenseCategories[0]?.id ?? '';
-  }, [summary.topDeviatingCategories, variableExpenseCategories]);
+  }, [attentionCategories, variableExpenseCategories]);
 
   const [simCategoryId, setSimCategoryId] = useState<string>(defaultSimCategoryId);
   const [simCutPct, setSimCutPct] = useState<number>(30);
@@ -64,13 +102,19 @@ export function useDashboardController() {
     if (!wt) {
       return t('insights.weeklyTopEmpty');
     }
-    const changeText =
-      wt.changePct === null
-        ? t('insights.weeklyTopNew')
-        : `${wt.changePct >= 0 ? '+' : ''}%${wt.changePct}`;
+    let changeText: string;
+    if (wt.changePct === null) {
+      changeText = t('insights.weeklyTopNew');
+    } else if (wt.changePct > 0) {
+      changeText = t('insights.weeklyChangeUp', { pct: wt.changePct });
+    } else if (wt.changePct < 0) {
+      changeText = t('insights.weeklyChangeDown', { pct: Math.abs(wt.changePct) });
+    } else {
+      changeText = t('insights.weeklyChangeFlat');
+    }
     return t('insights.weeklyTopLine', {
       emoji: wt.categoryEmoji,
-      category: wt.categoryName,
+      categoryWithSuffix: withDativeSuffix(wt.categoryName),
       amount: formatMoney(wt.amountMinor),
       change: changeText,
     });
@@ -97,6 +141,7 @@ export function useDashboardController() {
     () =>
       summary.weeklyTrend.map((pt, i, arr) => ({
         label: pt.label,
+        detail: `${formatShortDateTr(pt.startDate)} – ${formatShortDateTr(pt.endDate)}`,
         valueMinor: pt.amountMinor,
         highlight: i === arr.length - 1,
       })),
@@ -138,6 +183,14 @@ export function useDashboardController() {
     hasAnyTransactions,
     weeklySentence,
     forecastSentence,
+    attentionCategories,
+    fixedCategories,
+    paidFixedCount,
+    withinBudgetCategories,
+    fixedExpanded,
+    toggleFixedExpanded: () => setFixedExpanded((v) => !v),
+    withinBudgetExpanded,
+    toggleWithinBudgetExpanded: () => setWithinBudgetExpanded((v) => !v),
     trendBars,
     variableExpenseCategories,
     simCategoryId,

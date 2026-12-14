@@ -15,7 +15,7 @@
   }
 
   .font-mono-nums {
-    font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+    font-family: inherit;
     font-variant-numeric: tabular-nums;
   }
 
@@ -28,6 +28,113 @@
   h3 {
     text-wrap: balance;
   }
+
+  :focus-visible {
+    outline: 3px solid #0f766e;
+    outline-offset: 2px;
+  }
+}
+
+/* Presentation Mode: 125% root rem scale + higher projection contrast */
+html.presentation-mode {
+  font-size: 125%;
+}
+
+html.presentation-mode body {
+  background-color: #e2e8f0;
+  color: #020617;
+}
+
+html.presentation-mode .presentation-hide {
+  display: none !important;
+}
+
+html.presentation-mode .bg-slate-50 {
+  background-color: #e2e8f0;
+}
+
+html.presentation-mode .bg-slate-100 {
+  background-color: #cbd5e1;
+}
+
+html.presentation-mode .bg-red-50 {
+  background-color: #fee2e2;
+}
+
+html.presentation-mode .bg-amber-50 {
+  background-color: #fef3c7;
+}
+
+html.presentation-mode .bg-emerald-50 {
+  background-color: #d1fae5;
+}
+
+html.presentation-mode .bg-teal-50 {
+  background-color: #ccfbf1;
+}
+
+html.presentation-mode .text-slate-600,
+html.presentation-mode .text-slate-700 {
+  color: #1e293b;
+}
+
+html.presentation-mode .border-slate-200 {
+  border-color: #94a3b8;
+}
+
+/* Projector-safe medium-tone diagonal hatched forecast bars (>= 3:1 contrast) */
+.bar-hatched-red {
+  background-color: #f87171;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #dc2626,
+    #dc2626 5px,
+    #fca5a5 5px,
+    #fca5a5 10px
+  );
+}
+
+.bar-hatched-amber {
+  background-color: #f59e0b;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #b45309,
+    #b45309 5px,
+    #fcd34d 5px,
+    #fcd34d 10px
+  );
+}
+
+.bar-hatched-green {
+  background-color: #14b8a6;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #0f766e,
+    #0f766e 5px,
+    #5eead4 5px,
+    #5eead4 10px
+  );
+}
+
+.bar-hatched-gray {
+  background-color: #64748b;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #475569,
+    #475569 5px,
+    #cbd5e1 5px,
+    #cbd5e1 10px
+  );
+}
+
+/* Remove number input spinner arrows */
+input.no-spinner::-webkit-outer-spin-button,
+input.no-spinner::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input.no-spinner {
+  -moz-appearance: textfield;
 }
 
 /* Touch-friendly range slider styling for 50+ accessibility */

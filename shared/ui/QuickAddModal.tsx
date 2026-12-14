@@ -1,6 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import { getCategoryUsageCountsLast30Days } from '../../core/engine/summary';
 import { minorToMajorInt, parseTryToMinor } from '../../core/money';
-import { Direction, Transaction } from '../../core/types';
+import { Category, Direction, Transaction } from '../../core/types';
 import { t } from '../../i18n/t';
 import { useBudget } from '../../state/BudgetProvider';
 import { Button } from './Button';
@@ -26,6 +28,8 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
     showToast,
   } = useBudget();
 
+  const amountInputRef = useRef<HTMLInputElement | null>(null);
+
   const [direction, setDirection] = useState<Direction>('expense');
   const [amountText, setAmountText] = useState('');
   const [categoryId, setCategoryId] = useState('');
@@ -33,9 +37,34 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
   const [date, setDate] = useState(effectiveToday);
   const [memberId, setMemberId] = useState<string>(lastMemberId ?? '');
   const [isRecurring, setIsRecurring] = useState(false);
+  const [fixedExpanded, setFixedExpanded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const filteredCategories = data.categories.filter((c) => c.direction === direction);
+  const usageCounts = useMemo(
+    () => getCategoryUsageCountsLast30Days(data, effectiveToday),
+    [data, effectiveToday]
+  );
+
+  const variableExpenseCategories = useMemo(() => {
+    return data.categories
+      .filter((c) => c.direction === 'expense' && c.kind === 'variable')
+      .map((c, index) => ({ cat: c, index, count: usageCounts.get(c.id) ?? 0 }))
+      .sort((a, b) => (b.count !== a.count ? b.count - a.count : a.index - b.index))
+      .map((item) => item.cat);
+  }, [data.categories, usageCounts]);
+
+  const fixedExpenseCategories = useMemo(
+    () =>
+      data.categories.filter(
+        (c) => c.direction === 'expense' && c.kind === 'fixed'
+      ),
+    [data.categories]
+  );
+
+  const incomeCategories = useMemo(
+    () => data.categories.filter((c) => c.direction === 'income'),
+    [data.categories]
+  );
 
   useEffect(() => {
     if (!open) {
@@ -49,36 +78,60 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
       setDate(editingTx.date);
       setMemberId(editingTx.memberId ?? '');
       setIsRecurring(editingTx.isRecurring);
+      const editedCat = data.categories.find((c) => c.id === editingTx.categoryId);
+      setFixedExpanded(editedCat?.direction === 'expense' && editedCat?.kind === 'fixed');
       setError(null);
     } else {
       setDirection('expense');
       setAmountText('');
-      const firstVar = data.categories.find(
-        (c) => c.direction === 'expense' && c.kind === 'variable'
+      setCategoryId(
+        variableExpenseCategories[0]?.id ?? fixedExpenseCategories[0]?.id ?? ''
       );
-      const firstExp = data.categories.find((c) => c.direction === 'expense');
-      setCategoryId(firstVar?.id ?? firstExp?.id ?? '');
       setDescription('');
       setDate(effectiveToday);
       setMemberId(lastMemberId ?? data.members[0]?.id ?? '');
       setIsRecurring(false);
+      setFixedExpanded(false);
       setError(null);
     }
-  }, [open, editingTx, data.categories, data.members, effectiveToday, lastMemberId]);
+    window.setTimeout(() => {
+      amountInputRef.current?.focus();
+    }, 30);
+  }, [
+    open,
+    editingTx,
+    data.categories,
+    data.members,
+    variableExpenseCategories,
+    fixedExpenseCategories,
+    effectiveToday,
+    lastMemberId,
+  ]);
 
   const handleDirectionChange = (nextDir: Direction) => {
     setDirection(nextDir);
-    const matching = data.categories.filter((c) => c.direction === nextDir);
-    if (!matching.some((c) => c.id === categoryId)) {
-      setCategoryId(matching[0]?.id ?? '');
+    if (nextDir === 'income') {
+      if (!incomeCategories.some((c) => c.id === categoryId)) {
+        setCategoryId(incomeCategories[0]?.id ?? '');
+      }
+    } else {
+      const expenseIds = new Set([
+        ...variableExpenseCategories.map((c) => c.id),
+        ...fixedExpenseCategories.map((c) => c.id),
+      ]);
+      if (!expenseIds.has(categoryId)) {
+        setCategoryId(
+          variableExpenseCategories[0]?.id ?? fixedExpenseCategories[0]?.id ?? ''
+        );
+      }
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const commitRecord = (keepOpenForNew: boolean) => {
     const amountMinor = parseTryToMinor(amountText);
     if (amountMinor === null || amountMinor <= 0) {
       setError(t('quickAdd.validationAmount'));
+      amountInputRef.current?.focus();
       return;
     }
     if (!categoryId) {
@@ -98,19 +151,64 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
         isRecurring,
       });
       showToast(t('quickAdd.updatedToast'));
-    } else {
-      addTransaction({
-        date,
-        amountMinor,
-        direction,
-        categoryId,
-        memberId: memberId || null,
-        description: description.trim(),
-        isRecurring,
-      });
-      showToast(t('quickAdd.savedToast'));
+      onClose();
+      return;
     }
-    onClose();
+
+    addTransaction({
+      date,
+      amountMinor,
+      direction,
+      categoryId,
+      memberId: memberId || null,
+      description: description.trim(),
+      isRecurring,
+    });
+    showToast(t('quickAdd.savedToast'));
+
+    if (keepOpenForNew) {
+      // Preserve date & member; clear amount, description, recurring; refocus amount
+      setAmountText('');
+      setDescription('');
+      setIsRecurring(false);
+      setError(null);
+      window.setTimeout(() => {
+        amountInputRef.current?.focus();
+      }, 20);
+    } else {
+      onClose();
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    commitRecord(false);
+  };
+
+  const renderCategoryChip = (cat: Category) => {
+    const selected = cat.id === categoryId;
+    return (
+      <button
+        key={cat.id}
+        type="button"
+        onClick={() => {
+          setCategoryId(cat.id);
+          setError(null);
+        }}
+        className={`min-h-[52px] px-3 py-2.5 rounded-xl border text-left flex items-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 ${
+          selected
+            ? 'bg-teal-50 border-teal-700 text-teal-950 font-bold'
+            : 'bg-white border-slate-300 text-slate-900 hover:bg-slate-50 font-medium'
+        }`}
+      >
+        <span className="text-lg shrink-0" aria-hidden="true">
+          {cat.emoji}
+        </span>
+        <span className="text-sm sm:text-base leading-snug break-words">
+          {cat.name}
+        </span>
+      </button>
+    );
   };
 
   return (
@@ -118,9 +216,38 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
       open={open}
       title={editingTx ? t('quickAdd.editTitle') : t('quickAdd.title')}
       onClose={onClose}
-      maxWidthClass="max-w-xl"
+      maxWidthClass="max-w-2xl"
+      footer={
+        <div className="w-full flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
+          <Button variant="secondary" onClick={onClose}>
+            {t('app.cancel')}
+          </Button>
+          {!editingTx ? (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => commitRecord(true)}
+            >
+              {t('quickAdd.saveAndNew')}
+            </Button>
+          ) : null}
+          <Button type="submit" form="quick-add-form" variant="primary">
+            {editingTx ? t('quickAdd.updateAction') : t('quickAdd.saveAction')}
+          </Button>
+        </div>
+      }
     >
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form
+        id="quick-add-form"
+        onSubmit={handleSubmit}
+        onKeyDown={(e) => {
+          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !editingTx) {
+            e.preventDefault();
+            commitRecord(true);
+          }
+        }}
+        className="space-y-5"
+      >
         {/* Direction Switch */}
         <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
           <button
@@ -129,7 +256,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
             className={`min-h-[44px] rounded-lg text-base font-semibold transition-colors cursor-pointer ${
               direction === 'expense'
                 ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                : 'text-slate-700 hover:text-slate-900'
             }`}
           >
             {t('quickAdd.directionExpense')}
@@ -140,68 +267,80 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
             className={`min-h-[44px] rounded-lg text-base font-semibold transition-colors cursor-pointer ${
               direction === 'income'
                 ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                : 'text-slate-700 hover:text-slate-900'
             }`}
           >
             {t('quickAdd.directionIncome')}
           </button>
         </div>
 
-        {/* Step 1: Amount */}
+        {/* Step 1: Amount (no spin arrows, auto-focused) */}
         <div>
           <label
             htmlFor="quick-amount"
-            className="block text-base font-semibold text-slate-800 mb-1.5"
+            className="block text-base font-semibold text-slate-900 mb-1.5"
           >
             {t('quickAdd.amountLabel')}
           </label>
           <input
+            ref={amountInputRef}
             id="quick-amount"
-            type="number"
+            type="text"
             inputMode="decimal"
-            min="1"
-            step="1"
-            autoFocus
+            autoComplete="off"
             value={amountText}
             onChange={(e) => {
-              setAmountText(e.target.value);
+              const filtered = e.target.value.replace(/[^0-9.,]/g, '');
+              setAmountText(filtered);
               setError(null);
             }}
             placeholder={t('quickAdd.amountPlaceholder')}
-            className="w-full min-h-[52px] px-4 text-2xl font-bold font-mono-nums text-slate-900 bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-700 focus:border-teal-700"
+            className="no-spinner w-full min-h-[54px] px-4 text-2xl font-bold tabular-nums text-slate-900 bg-white border border-slate-400 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-700 focus:border-teal-700"
           />
         </div>
 
-        {/* Step 2: Category Chips */}
-        <div>
-          <span className="block text-base font-semibold text-slate-800 mb-2">
+        {/* Step 2: Categories */}
+        <div className="space-y-3">
+          <span className="block text-base font-semibold text-slate-900">
             {t('quickAdd.categoryLabel')}
           </span>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {filteredCategories.map((cat) => {
-              const selected = cat.id === categoryId;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => {
-                    setCategoryId(cat.id);
-                    setError(null);
-                  }}
-                  className={`min-h-[48px] px-3 py-2 rounded-xl border text-left flex items-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 ${
-                    selected
-                      ? 'bg-teal-50 border-teal-700 text-teal-950 font-bold'
-                      : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50 font-medium'
-                  }`}
-                >
-                  <span className="text-lg shrink-0" aria-hidden="true">
-                    {cat.emoji}
-                  </span>
-                  <span className="text-sm sm:text-base truncate">{cat.name}</span>
-                </button>
-              );
-            })}
-          </div>
+
+          {direction === 'expense' ? (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {variableExpenseCategories.map(renderCategoryChip)}
+              </div>
+
+              {fixedExpenseCategories.length > 0 ? (
+                <div className="border border-slate-200 rounded-xl overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setFixedExpanded((v) => !v)}
+                    aria-expanded={fixedExpanded}
+                    className="w-full min-h-[44px] px-3.5 py-2.5 bg-slate-50 hover:bg-slate-100 flex items-center justify-between text-base font-semibold text-slate-800 cursor-pointer"
+                  >
+                    <span>
+                      {t('quickAdd.fixedPaymentsGroup')} ({fixedExpenseCategories.length})
+                    </span>
+                    {fixedExpanded ? (
+                      <ChevronDown className="w-5 h-5 text-slate-700 shrink-0" />
+                    ) : (
+                      <ChevronRight className="w-5 h-5 text-slate-700 shrink-0" />
+                    )}
+                  </button>
+                  {fixedExpanded ? (
+                    <div className="p-2.5 grid grid-cols-2 sm:grid-cols-3 gap-2 bg-white border-t border-slate-200">
+                      {fixedExpenseCategories.map(renderCategoryChip)}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {incomeCategories.map(renderCategoryChip)}
+            </div>
+          )}
         </div>
 
         {/* Optional Details */}
@@ -209,7 +348,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
           <div>
             <label
               htmlFor="quick-desc"
-              className="block text-sm font-semibold text-slate-700 mb-1"
+              className="block text-sm font-semibold text-slate-800 mb-1"
             >
               {t('quickAdd.descriptionLabel')}
             </label>
@@ -226,7 +365,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
           <div>
             <label
               htmlFor="quick-date"
-              className="block text-sm font-semibold text-slate-700 mb-1"
+              className="block text-sm font-semibold text-slate-800 mb-1"
             >
               {t('quickAdd.dateLabel')}
             </label>
@@ -242,7 +381,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
           <div>
             <label
               htmlFor="quick-member"
-              className="block text-sm font-semibold text-slate-700 mb-1"
+              className="block text-sm font-semibold text-slate-800 mb-1"
             >
               {t('quickAdd.memberLabel')}
             </label>
@@ -269,7 +408,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                 onChange={(e) => setIsRecurring(e.target.checked)}
                 className="w-5 h-5 rounded accent-teal-700"
               />
-              <span className="text-base text-slate-800 font-medium">
+              <span className="text-base text-slate-900 font-medium">
                 {t('quickAdd.recurringLabel')}
               </span>
             </label>
@@ -281,20 +420,6 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
             {error}
           </p>
         ) : null}
-
-        {/* Step 3: Save */}
-        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-2">
-          <Button variant="secondary" onClick={onClose}>
-            {t('app.cancel')}
-          </Button>
-          <Button type="submit" variant="primary">
-            {editingTx
-              ? t('quickAdd.updateAction')
-              : direction === 'income'
-              ? t('quickAdd.saveIncome')
-              : t('quickAdd.saveExpense')}
-          </Button>
-        </div>
       </form>
     </Modal>
   );

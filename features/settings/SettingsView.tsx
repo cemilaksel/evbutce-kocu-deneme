@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   XCircle,
   Info,
+  Keyboard,
 } from 'lucide-react';
 import { t } from '../../i18n/t';
 import { Button } from '../../shared/ui/Button';
@@ -142,7 +143,7 @@ export const SettingsView: React.FC = () => {
                   type="button"
                   aria-label={`${ctrl.householdName} ${m.name} ${t('settings.removeMember')}`}
                   onClick={() => ctrl.handleRemoveMember(m.id)}
-                  className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200 hover:text-red-700 cursor-pointer"
+                  className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-slate-700 hover:bg-slate-200 hover:text-red-700 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -283,6 +284,42 @@ export const SettingsView: React.FC = () => {
         ) : null}
       </Card>
 
+      {/* Keyboard Shortcuts */}
+      <Card padding="lg" className="space-y-4">
+        <div className="flex items-center gap-2">
+          <Keyboard className="w-5 h-5 text-teal-800 shrink-0" />
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">
+              {t('settings.shortcutsSection')}
+            </h2>
+            <p className="text-sm text-slate-700">
+              {t('settings.shortcutsSubtitle')}
+            </p>
+          </div>
+        </div>
+        <dl className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
+          {[
+            { k: 'settings.shortcutQuickAddKey', d: 'settings.shortcutQuickAddDesc' },
+            { k: 'settings.shortcutSaveKey', d: 'settings.shortcutSaveDesc' },
+            { k: 'settings.shortcutSaveNewKey', d: 'settings.shortcutSaveNewDesc' },
+            { k: 'settings.shortcutCloseKey', d: 'settings.shortcutCloseDesc' },
+            { k: 'settings.shortcutCoachKey', d: 'settings.shortcutCoachDesc' },
+          ].map((item) => (
+            <div
+              key={item.k}
+              className="px-4 py-3 bg-white flex items-center justify-between gap-4"
+            >
+              <dd className="text-base text-slate-800 font-medium">{t(item.d)}</dd>
+              <dt className="shrink-0">
+                <kbd className="px-2.5 py-1 text-sm font-bold text-slate-900 bg-slate-100 border border-slate-300 rounded-lg">
+                  {t(item.k)}
+                </kbd>
+              </dt>
+            </div>
+          ))}
+        </dl>
+      </Card>
+
       {/* Clear All Confirmation Modal */}
       <Modal
         open={ctrl.clearModalOpen}
@@ -308,7 +345,7 @@ export const SettingsView: React.FC = () => {
       </Modal>
 
       {/* Mobile-only single-line build footer */}
-      <p className="md:hidden text-xs text-slate-500 font-mono-nums text-center pt-2 truncate">
+      <p className="presentation-hide md:hidden text-[13px] text-slate-700 tabular-nums text-center pt-2 truncate">
         {ctrl.buildInfo.footerLine}
       </p>
     </div>

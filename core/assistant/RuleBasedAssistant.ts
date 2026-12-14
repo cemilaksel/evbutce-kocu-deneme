@@ -4,6 +4,7 @@ import { formatDateTr } from '../dates';
 import { requiredCutPct, simulateCut } from '../engine/simulate';
 import { computeMonthSummary } from '../engine/summary';
 import { formatMoney } from '../money';
+import { withDativeSuffix } from '../turkish';
 import {
   AssistantAlert,
   AssistantAnswer,
@@ -17,8 +18,13 @@ function formatChangeText(changePct: number | null): string {
   if (changePct === null) {
     return t('insights.weeklyTopNew');
   }
-  const sign = changePct >= 0 ? '+' : '';
-  return `${sign}%${changePct}`;
+  if (changePct > 0) {
+    return t('insights.weeklyChangeUp', { pct: changePct });
+  }
+  if (changePct < 0) {
+    return t('insights.weeklyChangeDown', { pct: Math.abs(changePct) });
+  }
+  return t('insights.weeklyChangeFlat');
 }
 
 export class RuleBasedAssistant implements AssistantService {
@@ -33,7 +39,7 @@ export class RuleBasedAssistant implements AssistantService {
     const weeklyLine = summary.weeklyTop
       ? t('insights.weeklyTopLine', {
           emoji: summary.weeklyTop.categoryEmoji,
-          category: summary.weeklyTop.categoryName,
+          categoryWithSuffix: withDativeSuffix(summary.weeklyTop.categoryName),
           amount: formatMoney(summary.weeklyTop.amountMinor),
           change: formatChangeText(summary.weeklyTop.changePct),
         })
@@ -93,18 +99,33 @@ export class RuleBasedAssistant implements AssistantService {
     if (alertCategory && list.length < 3) {
       const alertLevel =
         alertCategory.category.kind === 'fixed' ? 'red' : alertCategory.status;
-      list.push({
-        id: `alert-cat-${alertCategory.category.id}`,
-        level: alertLevel,
-        title: t('assistant.alertNearLimitTitle'),
-        body: t('assistant.alertNearLimitBody', {
-          emoji: alertCategory.category.emoji,
-          category: alertCategory.category.name,
-          pct: alertCategory.spentPctOfLimit,
-          spent: formatMoney(alertCategory.spentMinor),
-          limit: formatMoney(alertCategory.limitMinor),
-        }),
-      });
+      if (alertLevel === 'red') {
+        list.push({
+          id: `alert-cat-${alertCategory.category.id}`,
+          level: 'red',
+          title: t('assistant.alertCategoryOverrunTitle'),
+          body: t('assistant.alertCategoryOverrunBody', {
+            emoji: alertCategory.category.emoji,
+            category: alertCategory.category.name,
+            projected: formatMoney(alertCategory.projectedMinor),
+            limit: formatMoney(alertCategory.limitMinor),
+            overrun: formatMoney(alertCategory.overrunMinor),
+          }),
+        });
+      } else {
+        list.push({
+          id: `alert-cat-${alertCategory.category.id}`,
+          level: alertLevel,
+          title: t('assistant.alertNearLimitTitle'),
+          body: t('assistant.alertNearLimitBody', {
+            emoji: alertCategory.category.emoji,
+            category: alertCategory.category.name,
+            pct: alertCategory.spentPctOfLimit,
+            spent: formatMoney(alertCategory.spentMinor),
+            limit: formatMoney(alertCategory.limitMinor),
+          }),
+        });
+      }
     }
 
     // 3. En yüksek yıllık gizli kayıp
@@ -150,7 +171,7 @@ export class RuleBasedAssistant implements AssistantService {
         intent,
         text: t('assistant.answers.weeklyTopFound', {
           emoji: summary.weeklyTop.categoryEmoji,
-          category: summary.weeklyTop.categoryName,
+          categoryWithSuffix: withDativeSuffix(summary.weeklyTop.categoryName),
           amount: formatMoney(summary.weeklyTop.amountMinor),
           change: formatChangeText(summary.weeklyTop.changePct),
         }),

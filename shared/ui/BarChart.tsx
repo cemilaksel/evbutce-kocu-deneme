@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { formatMoney } from '../../core/money';
+import { t } from '../../i18n/t';
 
 export interface BarChartDatum {
   label: string;
+  detail?: string;
   valueMinor: number;
   highlight?: boolean;
 }
@@ -14,36 +16,56 @@ export interface BarChartProps {
 }
 
 export const BarChart: React.FC<BarChartProps> = ({ data, ariaLabel, emptyText }) => {
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const maxMinor = data.reduce((m, d) => Math.max(m, d.valueMinor), 0);
 
   if (data.length === 0 || maxMinor === 0) {
     return (
-      <div className="py-10 text-center text-slate-600 text-base">
+      <div className="py-10 text-center text-slate-700 text-base">
         {emptyText}
       </div>
     );
   }
 
-  const width = 640;
-  const height = 220;
-  const padTop = 28;
-  const padBottom = 34;
-  const padLeft = 10;
-  const padRight = 10;
+  const width = 660;
+  const height = 240;
+  const padTop = 32;
+  const padBottom = 38;
+  const padLeft = 12;
+  const padRight = 12;
   const chartHeight = height - padTop - padBottom;
   const chartWidth = width - padLeft - padRight;
   const slotWidth = chartWidth / data.length;
-  const barWidth = Math.min(44, slotWidth * 0.58);
+  const barWidth = Math.min(46, slotWidth * 0.58);
+
+  const activeDatum = hoveredIdx !== null ? data[hoveredIdx] : null;
+  const tooltipLeftPct =
+    hoveredIdx !== null
+      ? Math.min(82, Math.max(18, ((hoveredIdx + 0.5) / data.length) * 100))
+      : 50;
 
   return (
-    <div className="w-full overflow-hidden">
+    <div className="relative w-full">
+      {activeDatum ? (
+        <div
+          role="tooltip"
+          className="absolute z-20 -top-2 -translate-y-full -translate-x-1/2 px-3 py-2 rounded-xl bg-slate-900 text-white shadow-xl text-sm tabular-nums whitespace-nowrap pointer-events-none"
+          style={{ left: `${tooltipLeftPct}%` }}
+        >
+          <p className="font-bold">{activeDatum.detail ?? activeDatum.label}</p>
+          <p>
+            {t('dashboard.spentLabel')}:{' '}
+            <strong>{formatMoney(activeDatum.valueMinor)}</strong>
+          </p>
+        </div>
+      ) : null}
+
       <svg
         viewBox={`0 0 ${width} ${height}`}
         className="w-full h-auto block"
         role="img"
         aria-label={ariaLabel}
       >
-        {/* Horizontal reference lines */}
         {[0, 0.5, 1].map((ratio) => {
           const y = padTop + chartHeight * (1 - ratio);
           return (
@@ -53,8 +75,8 @@ export const BarChart: React.FC<BarChartProps> = ({ data, ariaLabel, emptyText }
               y1={y}
               x2={width - padRight}
               y2={y}
-              stroke="#e2e8f0"
-              strokeWidth="1"
+              stroke={ratio === 0 ? '#475569' : '#94a3b8'}
+              strokeWidth={ratio === 0 ? '1.5' : '1'}
               strokeDasharray={ratio === 0 ? undefined : '4 4'}
             />
           );
@@ -62,15 +84,36 @@ export const BarChart: React.FC<BarChartProps> = ({ data, ariaLabel, emptyText }
 
         {data.map((d, idx) => {
           const ratio = d.valueMinor / maxMinor;
-          const barH = Math.max(d.valueMinor > 0 ? 4 : 0, Math.round(ratio * chartHeight));
+          const barH = Math.max(d.valueMinor > 0 ? 5 : 0, Math.round(ratio * chartHeight));
           const x = padLeft + idx * slotWidth + (slotWidth - barWidth) / 2;
           const y = padTop + chartHeight - barH;
           const isLast = idx === data.length - 1;
-          const fill = d.highlight || isLast ? '#0f766e' : '#94a3b8';
+          const isHovered = hoveredIdx === idx;
+          const fill = isHovered
+            ? '#115e59'
+            : d.highlight || isLast
+            ? '#0f766e'
+            : '#475569';
 
           return (
-            <g key={`${d.label}-${idx}`}>
-              <title>{`${d.label}: ${formatMoney(d.valueMinor)}`}</title>
+            <g
+              key={`${d.label}-${idx}`}
+              tabIndex={0}
+              className="cursor-pointer outline-none"
+              onMouseEnter={() => setHoveredIdx(idx)}
+              onMouseLeave={() => setHoveredIdx(null)}
+              onFocus={() => setHoveredIdx(idx)}
+              onBlur={() => setHoveredIdx(null)}
+            >
+              <title>{`${d.detail ?? d.label}: ${formatMoney(d.valueMinor)}`}</title>
+              {/* Invisible full-column hit target for easy hover */}
+              <rect
+                x={padLeft + idx * slotWidth}
+                y={padTop}
+                width={slotWidth}
+                height={chartHeight}
+                fill="transparent"
+              />
               <rect
                 x={x}
                 y={y}
@@ -82,12 +125,12 @@ export const BarChart: React.FC<BarChartProps> = ({ data, ariaLabel, emptyText }
               {d.valueMinor > 0 ? (
                 <text
                   x={x + barWidth / 2}
-                  y={Math.max(14, y - 6)}
+                  y={Math.max(16, y - 8)}
                   textAnchor="middle"
-                  fill="#334155"
-                  fontSize="11"
-                  fontWeight="600"
-                  fontFamily="IBM Plex Mono, monospace"
+                  fill="#0f172a"
+                  fontSize="13"
+                  fontWeight="700"
+                  style={{ fontVariantNumeric: 'tabular-nums' }}
                 >
                   {formatMoney(d.valueMinor)}
                 </text>
@@ -96,9 +139,9 @@ export const BarChart: React.FC<BarChartProps> = ({ data, ariaLabel, emptyText }
                 x={x + barWidth / 2}
                 y={height - 10}
                 textAnchor="middle"
-                fill="#475569"
-                fontSize="12"
-                fontWeight="500"
+                fill="#334155"
+                fontSize="13"
+                fontWeight="600"
               >
                 {d.label}
               </text>

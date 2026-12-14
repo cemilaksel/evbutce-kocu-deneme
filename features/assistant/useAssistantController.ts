@@ -11,13 +11,7 @@ export interface ChatTurn {
 }
 
 export function useAssistantController() {
-  const {
-    data,
-    effectiveToday,
-    assistantService,
-    showWeeklySummaryCard,
-    dismissWeeklySummary,
-  } = useBudget();
+  const { data, effectiveToday, assistantService } = useBudget();
 
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<ChatTurn[]>([]);
@@ -27,7 +21,6 @@ export function useAssistantController() {
     [data, effectiveToday]
   );
 
-  const greeting = useMemo(() => assistantService.greet(ctx), [assistantService, ctx]);
   const alerts = useMemo(() => assistantService.alerts(ctx), [assistantService, ctx]);
 
   const quickQuestions = useMemo(
@@ -73,11 +66,8 @@ export function useAssistantController() {
   );
 
   return {
-    greeting,
     alerts,
     quickQuestions,
-    showWeeklySummaryCard,
-    dismissWeeklySummary,
     messages,
     input,
     setInput,

@@ -23,7 +23,7 @@ const TAB_ITEMS: Array<{
   { id: 'dashboard', labelKey: 'tabs.dashboard', icon: LayoutDashboard },
   { id: 'transactions', labelKey: 'tabs.transactions', icon: ListOrdered },
   { id: 'budget', labelKey: 'tabs.budget', icon: PiggyBank },
-  { id: 'a3', labelKey: 'tabs.a3', icon: FileSpreadsheet },
+  { id: 'a3', labelKey: 'tabs.a3Short', icon: FileSpreadsheet },
   { id: 'settings', labelKey: 'tabs.settings', icon: Settings },
 ];
 
@@ -45,12 +45,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelect }) => 
               aria-current={active ? 'page' : undefined}
               className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-1 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-700 ${
                 active
-                  ? 'text-teal-700 font-bold'
-                  : 'text-slate-600 hover:text-slate-900 font-medium'
+                  ? 'text-teal-800 font-bold'
+                  : 'text-slate-700 hover:text-slate-900 font-medium'
               }`}
             >
               <Icon className="w-5 h-5 shrink-0" />
-              <span className="text-[11px] leading-tight truncate max-w-full">
+              <span className="text-[13px] leading-tight truncate max-w-full">
                 {t(item.labelKey)}
               </span>
             </button>
