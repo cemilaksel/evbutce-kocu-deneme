@@ -153,6 +153,34 @@ export function useDashboardController() {
     [variableExpenseCategories, simCategoryId]
   );
 
+  const simRemainingNote = useMemo(() => {
+    if (!selectedSimCategory || !simResult) {
+      return null;
+    }
+    const remainingDays = Math.max(
+      0,
+      summary.forecast.daysInMonth - summary.forecast.dayOfMonth
+    );
+    return t('dashboard.simulatorRemainingNote', {
+      days: remainingDays,
+      categoryWithSuffix: withDativeSuffix(selectedSimCategory.name),
+      remaining: formatMoney(simResult.remainingForecastMinor),
+    });
+  }, [selectedSimCategory, simResult, summary.forecast]);
+
+  const simFormulaLine = useMemo(() => {
+    if (!simResult) {
+      return null;
+    }
+    return t('dashboard.simulatorFormulaLine', {
+      remaining: formatMoney(simResult.remainingForecastMinor),
+      pct: simResult.cutPct,
+      saving: formatMoney(simResult.savingMinor),
+      newProjected: formatMoney(simResult.newTotalProjectedMinor),
+      budget: formatMoney(summary.forecast.budgetMinor),
+    });
+  }, [simResult, summary.forecast.budgetMinor]);
+
   const addSimulationToA3 = () => {
     if (!selectedSimCategory || !simResult || simCutPct <= 0) {
       return;
@@ -198,6 +226,8 @@ export function useDashboardController() {
     simCutPct,
     setSimCutPct,
     simResult,
+    simRemainingNote,
+    simFormulaLine,
     reqCut,
     selectedSimCategory,
     addSimulationToA3,
