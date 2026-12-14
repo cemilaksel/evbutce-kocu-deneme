@@ -1,0 +1,261 @@
+import React, { useRef } from 'react';
+import {
+  Download,
+  Upload,
+  Database,
+  Trash2,
+  FlaskConical,
+  UserPlus,
+  X,
+  CheckCircle2,
+  XCircle,
+} from 'lucide-react';
+import { t } from '../../i18n/t';
+import { Button } from '../../shared/ui/Button';
+import { Card } from '../../shared/ui/Card';
+import { Modal } from '../../shared/ui/Modal';
+import { useSettingsController } from './useSettingsController';
+
+export const SettingsView: React.FC = () => {
+  const ctrl = useSettingsController();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const passedCount = ctrl.testResults
+    ? ctrl.testResults.filter((r) => r.passed).length
+    : 0;
+  const totalCount = ctrl.testResults ? ctrl.testResults.length : 0;
+
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold text-slate-900">{t('settings.title')}</h1>
+
+      {/* Household Settings */}
+      <Card padding="lg" className="space-y-4">
+        <h2 className="text-lg font-bold text-slate-900">
+          {t('settings.householdSection')}
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label
+              htmlFor="settings-household"
+              className="block text-sm font-semibold text-slate-800 mb-1"
+            >
+              {t('settings.householdNameLabel')}
+            </label>
+            <input
+              id="settings-household"
+              type="text"
+              value={ctrl.householdName}
+              onChange={(e) => ctrl.setHouseholdName(e.target.value)}
+              className="w-full min-h-[44px] px-3 text-base text-slate-900 bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-700"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="settings-goal"
+              className="block text-sm font-semibold text-slate-800 mb-1"
+            >
+              {t('settings.savingsGoalLabel')}
+            </label>
+            <input
+              id="settings-goal"
+              type="number"
+              min="0"
+              step="100"
+              value={ctrl.savingsGoalInput}
+              onChange={(e) => ctrl.setSavingsGoalInput(e.target.value)}
+              className="w-full min-h-[44px] px-3 text-base font-mono-nums text-slate-900 bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-700"
+            />
+          </div>
+        </div>
+        <div>
+          <Button variant="primary" onClick={ctrl.handleSaveHousehold}>
+            {t('settings.saveHousehold')}
+          </Button>
+        </div>
+      </Card>
+
+      {/* Members */}
+      <Card padding="lg" className="space-y-4">
+        <h2 className="text-lg font-bold text-slate-900">
+          {t('settings.membersSection')}
+        </h2>
+        <div className="flex flex-wrap gap-2">
+          {ctrl.members.map((m) => (
+            <div
+              key={m.id}
+              className="inline-flex items-center gap-2 pl-3.5 pr-1.5 py-1 bg-slate-100 border border-slate-200 rounded-xl text-base font-semibold text-slate-900"
+            >
+              <span>{m.name}</span>
+              {ctrl.members.length > 1 ? (
+                <button
+                  type="button"
+                  aria-label={`${ctrl.householdName} ${m.name} ${t('settings.removeMember')}`}
+                  onClick={() => ctrl.handleRemoveMember(m.id)}
+                  className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200 hover:text-red-700 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              ) : null}
+            </div>
+          ))}
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-2 max-w-md">
+          <input
+            type="text"
+            value={ctrl.newMemberName}
+            onChange={(e) => ctrl.setNewMemberName(e.target.value)}
+            placeholder={t('settings.memberNamePlaceholder')}
+            className="flex-1 min-h-[44px] px-3 text-base text-slate-900 bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-700"
+          />
+          <Button variant="secondary" onClick={ctrl.handleAddMember}>
+            <UserPlus className="w-4 h-4" />
+            {t('settings.addMember')}
+          </Button>
+        </div>
+      </Card>
+
+      {/* Backup & Seed Data */}
+      <Card padding="lg" className="space-y-4">
+        <h2 className="text-lg font-bold text-slate-900">
+          {t('settings.backupSection')}
+        </h2>
+
+        <div className="flex flex-wrap gap-3">
+          <Button variant="secondary" onClick={ctrl.handleExportJson}>
+            <Download className="w-4 h-4" />
+            {t('settings.exportJson')}
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <Upload className="w-4 h-4" />
+            {t('settings.importJson')}
+          </Button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0] ?? null;
+              void ctrl.handleImportFile(file);
+              e.target.value = '';
+            }}
+          />
+        </div>
+
+        <div className="pt-4 border-t border-slate-200 space-y-3">
+          <p className="text-base text-slate-700">
+            {t('settings.loadSeedDescription')}
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <Button variant="primary" onClick={ctrl.handleLoadSeed}>
+              <Database className="w-4 h-4" />
+              {t('settings.loadSeed')}
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => ctrl.setClearModalOpen(true)}
+            >
+              <Trash2 className="w-4 h-4" />
+              {t('settings.clearAll')}
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      {/* Engine Self-Test */}
+      <Card padding="lg" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">
+              {t('settings.selfTestSection')}
+            </h2>
+            <p className="text-sm text-slate-600">
+              {t('settings.selfTestDescription')}
+            </p>
+          </div>
+          <Button variant="secondary" onClick={ctrl.handleRunSelfTests}>
+            <FlaskConical className="w-4 h-4" />
+            {t('settings.runSelfTest')}
+          </Button>
+        </div>
+
+        {ctrl.testResults ? (
+          <div className="space-y-3 pt-2">
+            <p
+              className={`text-base font-bold ${
+                passedCount === totalCount ? 'text-emerald-800' : 'text-red-700'
+              }`}
+            >
+              {passedCount === totalCount
+                ? t('settings.selfTestPassed', {
+                    passed: passedCount,
+                    total: totalCount,
+                  })
+                : t('settings.selfTestFailed', {
+                    failed: totalCount - passedCount,
+                    passed: passedCount,
+                    total: totalCount,
+                  })}
+            </p>
+            <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
+              {ctrl.testResults.map((row) => (
+                <div
+                  key={row.id}
+                  className={`p-3.5 ${row.passed ? 'bg-white' : 'bg-red-50'}`}
+                >
+                  <div className="flex items-start gap-2.5">
+                    {row.passed ? (
+                      <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
+                    ) : (
+                      <XCircle className="w-5 h-5 text-red-700 shrink-0 mt-0.5" />
+                    )}
+                    <div className="min-w-0 space-y-1">
+                      <p className="text-base font-bold text-slate-900">
+                        {row.passed ? '✅' : '❌'} {row.name}
+                      </p>
+                      <p className="text-sm text-slate-700 font-mono-nums">
+                        <strong>{t('settings.selfTestExpected')}:</strong> {row.expected}
+                      </p>
+                      <p className="text-sm text-slate-700 font-mono-nums">
+                        <strong>{t('settings.selfTestActual')}:</strong> {row.actual}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </Card>
+
+      {/* Clear All Confirmation Modal */}
+      <Modal
+        open={ctrl.clearModalOpen}
+        title={t('settings.clearAllModalTitle')}
+        onClose={() => ctrl.setClearModalOpen(false)}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => ctrl.setClearModalOpen(false)}
+            >
+              {t('app.cancel')}
+            </Button>
+            <Button variant="danger" onClick={ctrl.handleConfirmClearAll}>
+              {t('app.confirm')}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-base text-slate-700 leading-relaxed">
+          {t('settings.clearAllModalBody')}
+        </p>
+      </Modal>
+    </div>
+  );
+};
