@@ -9,6 +9,7 @@ import {
   X,
   CheckCircle2,
   XCircle,
+  Info,
 } from 'lucide-react';
 import { t } from '../../i18n/t';
 import { Button } from '../../shared/ui/Button';
@@ -28,6 +29,55 @@ export const SettingsView: React.FC = () => {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold text-slate-900">{t('settings.title')}</h1>
+
+      {/* App Build Info */}
+      <Card padding="lg" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-bold text-slate-900">
+            {t('buildInfo.cardTitle')}
+          </h2>
+          {ctrl.buildInfo.isLocal ? (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-50 border border-amber-200 text-sm font-semibold text-amber-900">
+              <Info className="w-4 h-4 shrink-0 text-amber-700" />
+              <span>{t('buildInfo.localBadge')}</span>
+            </span>
+          ) : null}
+        </div>
+        <dl className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div>
+            <dt className="text-sm font-medium text-slate-600">
+              {t('buildInfo.version')}
+            </dt>
+            <dd className="text-base font-bold font-mono-nums text-slate-900 mt-0.5">
+              {ctrl.buildInfo.version}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-sm font-medium text-slate-600">
+              {t('buildInfo.buildTime')}
+            </dt>
+            <dd className="text-base font-bold font-mono-nums text-slate-900 mt-0.5">
+              {ctrl.buildInfo.formattedTime}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-sm font-medium text-slate-600">
+              {t('buildInfo.commit')}
+            </dt>
+            <dd className="text-base font-bold font-mono-nums text-slate-900 mt-0.5">
+              {ctrl.buildInfo.commitSha}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-sm font-medium text-slate-600">
+              {t('buildInfo.branch')}
+            </dt>
+            <dd className="text-base font-bold font-mono-nums text-slate-900 mt-0.5 truncate">
+              {ctrl.buildInfo.branch}
+            </dd>
+          </div>
+        </dl>
+      </Card>
 
       {/* Household Settings */}
       <Card padding="lg" className="space-y-4">
@@ -256,6 +306,11 @@ export const SettingsView: React.FC = () => {
           {t('settings.clearAllModalBody')}
         </p>
       </Modal>
+
+      {/* Mobile-only single-line build footer */}
+      <p className="md:hidden text-xs text-slate-500 font-mono-nums text-center pt-2 truncate">
+        {ctrl.buildInfo.footerLine}
+      </p>
     </div>
   );
 };

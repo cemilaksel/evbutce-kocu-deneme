@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { t } from '../../i18n/t';
+import { BUILD_INFO, formatBuildTime } from '../../shared/buildInfo';
 import { useBudget } from '../../state/BudgetProvider';
 
 export interface ChatTurn {
@@ -61,6 +62,16 @@ export function useAssistantController() {
 
   const clearChat = () => setMessages([]);
 
+  const buildFooterLine = useMemo(
+    () =>
+      t('buildInfo.footerLine', {
+        version: BUILD_INFO.version,
+        time: formatBuildTime(BUILD_INFO.buildTimeIso),
+        commit: BUILD_INFO.commitSha,
+      }),
+    []
+  );
+
   return {
     greeting,
     alerts,
@@ -72,5 +83,6 @@ export function useAssistantController() {
     setInput,
     ask,
     clearChat,
+    buildFooterLine,
   };
 }

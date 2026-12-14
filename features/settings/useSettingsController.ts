@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { getLocalToday } from '../../core/dates';
 import { runEngineSelfTests, SelfTestRow } from '../../core/engine/selfTest';
 import { minorToMajorInt, parseTryToMinor } from '../../core/money';
 import { t } from '../../i18n/t';
+import { BUILD_INFO, formatBuildTime } from '../../shared/buildInfo';
 import { useBudget } from '../../state/BudgetProvider';
 
 export function useSettingsController() {
@@ -101,7 +102,24 @@ export function useSettingsController() {
     setTestResults(rows);
   };
 
+  const buildInfo = useMemo(() => {
+    const formattedTime = formatBuildTime(BUILD_INFO.buildTimeIso);
+    return {
+      version: BUILD_INFO.version,
+      formattedTime,
+      commitSha: BUILD_INFO.commitSha,
+      branch: BUILD_INFO.branch,
+      isLocal: BUILD_INFO.isLocal,
+      footerLine: t('buildInfo.footerLine', {
+        version: BUILD_INFO.version,
+        time: formattedTime,
+        commit: BUILD_INFO.commitSha,
+      }),
+    };
+  }, []);
+
   return {
+    buildInfo,
     householdName,
     setHouseholdName,
     savingsGoalInput,

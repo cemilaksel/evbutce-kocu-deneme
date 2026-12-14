@@ -212,6 +212,9 @@ export const AssistantView: React.FC = () => {
           <Send className="w-5 h-5" />
         </button>
       </form>
+      <div className="hidden lg:block px-3 py-1.5 border-t border-slate-200 bg-slate-50 text-xs text-slate-500 font-mono-nums text-center truncate shrink-0">
+        {ctrl.buildFooterLine}
+      </div>
     </div>
   );
 };

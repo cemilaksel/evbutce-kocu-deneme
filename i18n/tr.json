@@ -297,5 +297,14 @@
     "selfTestFailed": "{{failed}} test başarısız oldu ({{passed}}/{{total}})",
     "selfTestExpected": "Beklenen",
     "selfTestActual": "Bulunan"
+  },
+  "buildInfo": {
+    "cardTitle": "Uygulama Bilgisi",
+    "version": "Sürüm",
+    "buildTime": "Derleme zamanı",
+    "commit": "Commit",
+    "branch": "Dal",
+    "localBadge": "AI Studio önizlemesi (yayın değil)",
+    "footerLine": "Sürüm {{version}} · {{time}} · {{commit}}"
   }
 }
