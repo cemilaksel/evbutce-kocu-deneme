@@ -1,4 +1,12 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { AssistantService } from '../core/assistant/AssistantService';
 import { RuleBasedAssistant } from '../core/assistant/RuleBasedAssistant';
 import {
@@ -7,8 +15,9 @@ import {
   getLocalToday,
 } from '../core/dates';
 import { computeMonthSummary, MonthSummary } from '../core/engine/summary';
-import { BudgetRepository } from '../core/repository/BudgetRepository';
-import { LocalStorageRepository } from '../core/repository/LocalStorageRepository';
+import { BudgetRepository, RepositoryMode } from '../core/repository/BudgetRepository';
+import { parseBudgetJson, toBudgetJson } from '../core/repository/budgetJson';
+import { PreferencesStore } from '../core/repository/PreferencesStore';
 import {
   createEmptyBudgetData,
   createGoldenSeed,
@@ -23,6 +32,9 @@ import {
   Countermeasure,
   Transaction,
 } from '../core/types';
+import { t } from '../i18n/t';
+import { Button } from '../shared/ui/Button';
+import { Card } from '../shared/ui/Card';
 
 export interface ToastMessage {
   id: string;
@@ -32,6 +44,7 @@ export interface ToastMessage {
 
 export interface BudgetContextValue {
   data: BudgetData;
+  repositoryMode: RepositoryMode;
   selectedMonth: string;
   effectiveToday: string;
   summary: MonthSummary;
@@ -60,43 +73,45 @@ export interface BudgetContextValue {
   ) => void;
   deleteMeasure: (id: string) => void;
   saveA3Notes: (notes: Omit<A3Notes, 'householdId'>) => void;
-  loadSeed: () => void;
-  clearAll: () => void;
-  importJson: (text: string) => boolean;
+  loadSeed: () => Promise<boolean>;
+  clearAll: () => Promise<boolean>;
+  importJson: (text: string) => Promise<boolean>;
   exportJson: () => string;
 }
 
 const BudgetContext = createContext<BudgetContextValue | null>(null);
 
-const defaultRepository: BudgetRepository = new LocalStorageRepository();
 const defaultAssistant: AssistantService = new RuleBasedAssistant();
 
 function nextId(): string {
   return crypto.randomUUID();
 }
 
-export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [data, setData] = useState<BudgetData>(() => defaultRepository.load());
+export interface BudgetProviderProps {
+  repository: BudgetRepository;
+  children: React.ReactNode;
+}
 
-  const [selectedMonth, setSelectedMonth] = useState<string>(() => {
-    const initial = defaultRepository.load();
-    return isGoldenSeedData(initial) ? GOLDEN_SEED_MONTH : getLocalToday().slice(0, 7);
-  });
+export const BudgetProvider: React.FC<BudgetProviderProps> = ({
+  repository,
+  children,
+}) => {
+  const [data, setData] = useState<BudgetData | null>(null);
+  const dataRef = useRef<BudgetData | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
 
-  const [lastMemberId, setLastMemberIdState] = useState<string | null>(() => {
-    const saved = defaultRepository.getLastMemberId();
-    if (saved) {
-      return saved;
-    }
-    const initial = defaultRepository.load();
-    return initial.members[0]?.id ?? null;
-  });
+  const [selectedMonth, setSelectedMonth] = useState<string>(() =>
+    getLocalToday().slice(0, 7)
+  );
+  const [lastMemberId, setLastMemberIdState] = useState<string | null>(() =>
+    PreferencesStore.getLastMemberId()
+  );
 
   const [showWeeklySummaryCard, setShowWeeklySummaryCard] = useState<boolean>(() => {
     const currentWeek = getIsoWeekKey(getLocalToday());
-    const lastSeen = defaultRepository.getLastSeenWeek();
+    const lastSeen = PreferencesStore.getLastSeenWeek();
     if (lastSeen !== currentWeek) {
-      defaultRepository.setLastSeenWeek(currentWeek);
+      PreferencesStore.setLastSeenWeek(currentWeek);
       return true;
     }
     return false;
@@ -104,17 +119,87 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [presentationMode, setPresentationMode] = useState<boolean>(() =>
-    defaultRepository.getPresentationMode()
+    PreferencesStore.getPresentationMode()
   );
 
   useEffect(() => {
     document.documentElement.classList.toggle('presentation-mode', presentationMode);
   }, [presentationMode]);
 
+  const loadInitial = useCallback(async () => {
+    setLoadFailed(false);
+    try {
+      const loaded = await repository.load();
+      dataRef.current = loaded;
+      setData(loaded);
+      setSelectedMonth(
+        isGoldenSeedData(loaded) ? GOLDEN_SEED_MONTH : getLocalToday().slice(0, 7)
+      );
+      const savedMember = PreferencesStore.getLastMemberId();
+      const memberValid = savedMember && loaded.members.some((m) => m.id === savedMember);
+      setLastMemberIdState(memberValid ? savedMember : (loaded.members[0]?.id ?? null));
+    } catch {
+      setLoadFailed(true);
+    }
+  }, [repository]);
+
+  useEffect(() => {
+    dataRef.current = null;
+    setData(null);
+    void loadInitial();
+  }, [loadInitial]);
+
+  useEffect(() => {
+    if (repository.mode !== 'cloud') {
+      return;
+    }
+    let active = true;
+    let refreshing = false;
+
+    const refresh = () => {
+      if (refreshing || !dataRef.current) {
+        return;
+      }
+      refreshing = true;
+      repository
+        .load()
+        .then((fresh) => {
+          if (!active) {
+            return;
+          }
+          dataRef.current = fresh;
+          setData(fresh);
+        })
+        .catch(() => {
+          // sessizce yoksay: ağ geçici olarak kesik olabilir
+        })
+        .finally(() => {
+          refreshing = false;
+        });
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        refresh();
+      }
+    };
+    const onFocus = () => {
+      refresh();
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [repository]);
+
   const togglePresentationMode = useCallback(() => {
     setPresentationMode((prev) => {
       const next = !prev;
-      defaultRepository.setPresentationMode(next);
+      PreferencesStore.setPresentationMode(next);
       return next;
     });
   }, []);
@@ -132,15 +217,26 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const clearToast = useCallback(() => setToast(null), []);
 
-  const commit = useCallback((updater: (prev: BudgetData) => BudgetData) => {
-    setData((prev) => {
+  const commit = useCallback(
+    (updater: (prev: BudgetData) => BudgetData) => {
+      const prev = dataRef.current;
+      if (!prev) {
+        return;
+      }
       const next = updater(prev);
-      defaultRepository.save(next);
-      return next;
-    });
-  }, []);
+      dataRef.current = next;
+      setData(next);
+      repository.persist(prev, next).catch(async () => {
+        showToast(t('cloud.saveFailed'), 'error');
+        const fresh = await repository.load();
+        dataRef.current = fresh;
+        setData(fresh);
+      });
+    },
+    [repository, showToast]
+  );
 
-  const isSeedMode = useMemo(() => isGoldenSeedData(data), [data]);
+  const isSeedMode = useMemo(() => (data ? isGoldenSeedData(data) : false), [data]);
 
   const effectiveToday = useMemo(() => {
     const baseToday = isSeedMode ? GOLDEN_SEED_TODAY : getLocalToday();
@@ -148,13 +244,13 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, [isSeedMode, selectedMonth]);
 
   const summary = useMemo(
-    () => computeMonthSummary(data, effectiveToday),
+    () => (data ? computeMonthSummary(data, effectiveToday) : null),
     [data, effectiveToday]
   );
 
   const setLastMemberId = useCallback((memberId: string | null) => {
     setLastMemberIdState(memberId);
-    defaultRepository.setLastMemberId(memberId);
+    PreferencesStore.setLastMemberId(memberId);
   }, []);
 
   const dismissWeeklySummary = useCallback(() => {
@@ -245,7 +341,11 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const deleteCategory = useCallback(
     (id: string): boolean => {
-      const hasTxs = data.transactions.some((tx) => tx.categoryId === id);
+      const current = dataRef.current;
+      if (!current) {
+        return false;
+      }
+      const hasTxs = current.transactions.some((tx) => tx.categoryId === id);
       if (hasTxs) {
         return false;
       }
@@ -255,7 +355,7 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }));
       return true;
     },
-    [commit, data.transactions]
+    [commit]
   );
 
   const updateHousehold = useCallback(
@@ -306,7 +406,9 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           return {
             ...prev,
             countermeasures: prev.countermeasures.map((cm) =>
-              cm.id === input.id ? { ...cm, ...input, id: cm.id, householdId: prev.household.id } : cm
+              cm.id === input.id
+                ? { ...cm, ...input, id: cm.id, householdId: prev.household.id }
+                : cm
             ),
           };
         }
@@ -352,44 +454,89 @@ export const BudgetProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [commit]
   );
 
-  const loadSeed = useCallback(() => {
-    const seed = createGoldenSeed();
-    defaultRepository.save(seed);
-    setData(seed);
-    setSelectedMonth(GOLDEN_SEED_MONTH);
-    setLastMemberId(seed.members[0]?.id ?? null);
-    setShowWeeklySummaryCard(true);
-  }, [setLastMemberId]);
+  const loadSeed = useCallback(async (): Promise<boolean> => {
+    try {
+      const saved = await repository.replaceAll(createGoldenSeed());
+      dataRef.current = saved;
+      setData(saved);
+      setSelectedMonth(GOLDEN_SEED_MONTH);
+      setLastMemberId(saved.members[0]?.id ?? null);
+      setShowWeeklySummaryCard(true);
+      return true;
+    } catch {
+      showToast(t('cloud.saveFailed'), 'error');
+      return false;
+    }
+  }, [repository, setLastMemberId, showToast]);
 
-  const clearAll = useCallback(() => {
-    const empty = createEmptyBudgetData();
-    defaultRepository.save(empty);
-    setData(empty);
-    setSelectedMonth(getLocalToday().slice(0, 7));
-    setLastMemberId(empty.members[0]?.id ?? null);
-  }, [setLastMemberId]);
+  const clearAll = useCallback(async (): Promise<boolean> => {
+    try {
+      const saved = await repository.replaceAll(createEmptyBudgetData());
+      dataRef.current = saved;
+      setData(saved);
+      setSelectedMonth(getLocalToday().slice(0, 7));
+      setLastMemberId(saved.members[0]?.id ?? null);
+      return true;
+    } catch {
+      showToast(t('cloud.saveFailed'), 'error');
+      return false;
+    }
+  }, [repository, setLastMemberId, showToast]);
 
   const importJson = useCallback(
-    (text: string): boolean => {
+    async (text: string): Promise<boolean> => {
+      let parsed: BudgetData;
       try {
-        const imported = defaultRepository.importJson(text);
-        setData(imported);
-        if (isGoldenSeedData(imported)) {
-          setSelectedMonth(GOLDEN_SEED_MONTH);
-        }
-        setLastMemberId(imported.members[0]?.id ?? null);
-        return true;
+        parsed = parseBudgetJson(text);
       } catch {
         return false;
       }
+      try {
+        const saved = await repository.replaceAll(parsed);
+        dataRef.current = saved;
+        setData(saved);
+        if (isGoldenSeedData(saved)) {
+          setSelectedMonth(GOLDEN_SEED_MONTH);
+        }
+        setLastMemberId(saved.members[0]?.id ?? null);
+        return true;
+      } catch {
+        showToast(t('cloud.saveFailed'), 'error');
+        return false;
+      }
     },
-    [setLastMemberId]
+    [repository, setLastMemberId, showToast]
   );
 
-  const exportJson = useCallback(() => defaultRepository.exportJson(), []);
+  const exportJson = useCallback(() => {
+    const current = dataRef.current;
+    return current ? toBudgetJson(current) : '';
+  }, []);
+
+  if (!data || !summary) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-8">
+        <Card padding="lg" className="w-full max-w-md text-center space-y-4">
+          {loadFailed ? (
+            <>
+              <p className="text-lg font-bold text-slate-900">{t('cloud.loadFailed')}</p>
+              <div className="flex justify-center">
+                <Button variant="primary" onClick={() => void loadInitial()}>
+                  {t('cloud.retry')}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <p className="text-lg font-semibold text-slate-800">{t('cloud.loading')}</p>
+          )}
+        </Card>
+      </div>
+    );
+  }
 
   const value: BudgetContextValue = {
     data,
+    repositoryMode: repository.mode,
     selectedMonth,
     effectiveToday,
     summary,

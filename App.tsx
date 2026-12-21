@@ -15,7 +15,8 @@ import { TabBar } from './shared/ui/TabBar';
 import { Toast } from './shared/ui/Toast';
 import { TopBar } from './shared/ui/TopBar';
 import { useGlobalShortcuts } from './shared/ui/useGlobalShortcuts';
-import { BudgetProvider, useBudget } from './state/BudgetProvider';
+import { AuthGate } from './state/AuthGate';
+import { useBudget } from './state/BudgetProvider';
 
 const AppShell: React.FC = () => {
   const { data, selectedMonth, isSeedMode, presentationMode, toast, setSelectedMonth, togglePresentationMode, clearToast } = useBudget();
@@ -71,5 +72,5 @@ const AppShell: React.FC = () => {
 };
 
 export default function App() {
-  return <BudgetProvider><AppShell /></BudgetProvider>;
+  return <AuthGate><AppShell /></AuthGate>;
 }

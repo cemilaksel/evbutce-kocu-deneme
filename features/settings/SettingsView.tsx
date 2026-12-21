@@ -11,6 +11,11 @@ import {
   XCircle,
   Info,
   Keyboard,
+  Copy,
+  Check,
+  RefreshCw,
+  LogOut,
+  Users,
 } from 'lucide-react';
 import { t } from '../../i18n/t';
 import { Button } from '../../shared/ui/Button';
@@ -30,6 +35,104 @@ export const SettingsView: React.FC = () => {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold text-slate-900">{t('settings.title')}</h1>
+
+      {/* Account & Family (Top card) */}
+      <Card padding="lg" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Users className="w-5 h-5 text-teal-800 shrink-0" />
+            <h2 className="text-lg font-bold text-slate-900">
+              {t('account.title')}
+            </h2>
+          </div>
+          {ctrl.repositoryMode === 'cloud' ? (
+            <Button
+              variant="secondary"
+              onClick={() => void ctrl.handleSignOut()}
+            >
+              <LogOut className="w-4 h-4" />
+              {t('auth.signOut')}
+            </Button>
+          ) : null}
+        </div>
+
+        {ctrl.repositoryMode === 'cloud' ? (
+          <div className="space-y-4">
+            <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <dt className="text-sm font-medium text-slate-700">
+                  {t('account.email')}
+                </dt>
+                <dd className="text-base font-bold text-slate-900 mt-0.5 break-all">
+                  {ctrl.accountEmail ?? '—'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-sm font-medium text-slate-700">
+                  {t('account.household')}
+                </dt>
+                <dd className="text-base font-bold text-slate-900 mt-0.5">
+                  {ctrl.accountHouseholdName}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-sm font-medium text-slate-700">
+                  {t('account.role')}
+                </dt>
+                <dd className="text-base font-bold text-slate-900 mt-0.5">
+                  {ctrl.accountRole === 'owner'
+                    ? t('account.roleOwner')
+                    : t('account.roleMember')}
+                </dd>
+              </div>
+            </dl>
+
+            {ctrl.inviteCode ? (
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-700">
+                      {t('account.inviteCode')}
+                    </p>
+                    <p className="text-2xl font-bold tracking-[0.2em] uppercase tabular-nums text-slate-900 mt-0.5">
+                      {ctrl.inviteCode}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="secondary"
+                      onClick={() => void ctrl.handleCopyInvite()}
+                    >
+                      {ctrl.copiedInvite ? (
+                        <Check className="w-4 h-4 text-emerald-700" />
+                      ) : (
+                        <Copy className="w-4 h-4" />
+                      )}
+                      {ctrl.copiedInvite ? t('account.copied') : t('account.copy')}
+                    </Button>
+                    {ctrl.accountRole === 'owner' ? (
+                      <Button
+                        variant="secondary"
+                        onClick={() => ctrl.setRegenerateModalOpen(true)}
+                      >
+                        <RefreshCw className="w-4 h-4" />
+                        {t('account.regenerate')}
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+                <p className="text-sm text-slate-700 leading-relaxed">
+                  {t('account.inviteHelp')}
+                </p>
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <p className="text-base text-slate-800 leading-relaxed">
+            {t('account.localMode')}
+          </p>
+        )}
+      </Card>
 
       {/* App Build Info */}
       <Card padding="lg" className="space-y-4">
@@ -203,7 +306,7 @@ export const SettingsView: React.FC = () => {
             {t('settings.loadSeedDescription')}
           </p>
           <div className="flex flex-wrap gap-3">
-            <Button variant="primary" onClick={ctrl.handleLoadSeed}>
+            <Button variant="primary" onClick={ctrl.handleRequestLoadSeed}>
               <Database className="w-4 h-4" />
               {t('settings.loadSeed')}
             </Button>
@@ -320,6 +423,69 @@ export const SettingsView: React.FC = () => {
         </dl>
       </Card>
 
+      {/* Regenerate Invite Code Confirmation Modal */}
+      <Modal
+        open={ctrl.regenerateModalOpen}
+        title={t('account.regenerateTitle')}
+        onClose={() => ctrl.setRegenerateModalOpen(false)}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              disabled={ctrl.regenerating}
+              onClick={() => ctrl.setRegenerateModalOpen(false)}
+            >
+              {t('app.cancel')}
+            </Button>
+            <Button
+              variant="danger"
+              disabled={ctrl.regenerating}
+              onClick={() => void ctrl.handleConfirmRegenerateInvite()}
+            >
+              {t('app.confirm')}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-base text-slate-800 leading-relaxed">
+          {t('account.regenerateConfirm')}
+        </p>
+      </Modal>
+
+      {/* Load Seed Confirmation Modal (cloud mode) */}
+      <Modal
+        open={ctrl.seedModalOpen}
+        title={t('settings.loadSeedModalTitle')}
+        onClose={() => ctrl.setSeedModalOpen(false)}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => ctrl.setSeedModalOpen(false)}
+            >
+              {t('app.cancel')}
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => void ctrl.handleConfirmLoadSeed()}
+            >
+              {t('app.confirm')}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <p className="text-base text-slate-700 leading-relaxed">
+            {t('settings.loadSeedModalBody')}
+          </p>
+          {ctrl.repositoryMode === 'cloud' ? (
+            <p className="rounded-xl border border-red-300 bg-red-50 px-3.5 py-2.5 text-base font-bold text-red-800">
+              {t('settings.clearAllCloudWarning')}
+            </p>
+          ) : null}
+        </div>
+      </Modal>
+
       {/* Clear All Confirmation Modal */}
       <Modal
         open={ctrl.clearModalOpen}
@@ -333,15 +499,25 @@ export const SettingsView: React.FC = () => {
             >
               {t('app.cancel')}
             </Button>
-            <Button variant="danger" onClick={ctrl.handleConfirmClearAll}>
+            <Button
+              variant="danger"
+              onClick={() => void ctrl.handleConfirmClearAll()}
+            >
               {t('app.confirm')}
             </Button>
           </>
         }
       >
-        <p className="text-base text-slate-700 leading-relaxed">
-          {t('settings.clearAllModalBody')}
-        </p>
+        <div className="space-y-3">
+          <p className="text-base text-slate-700 leading-relaxed">
+            {t('settings.clearAllModalBody')}
+          </p>
+          {ctrl.repositoryMode === 'cloud' ? (
+            <p className="rounded-xl border border-red-300 bg-red-50 px-3.5 py-2.5 text-base font-bold text-red-800">
+              {t('settings.clearAllCloudWarning')}
+            </p>
+          ) : null}
+        </div>
       </Modal>
 
       {/* Mobile-only single-line build footer */}

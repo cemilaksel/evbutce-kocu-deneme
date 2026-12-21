@@ -28,17 +28,25 @@ core/                              SAF TypeScript katmanı (React importu içerm
     summary.ts                     Aylık KPI'lar, durum renk kuralları ve son 8 hafta harcama trendi
     selfTest.ts                    Aralık 2026 altın verisi üzerinde 5 maddelik mekanik motor öz-testi
   repository/
-    BudgetRepository.ts            Kalıcılık arayüzü (Faz 2'de SupabaseRepository ile değiştirilecek sınır)
-    LocalStorageRepository.ts      Faz 1 tarayıcı depolama gerçekleştirimi ('evb_v1' anahtarı)
+    BudgetRepository.ts            Asenkron kalıcılık arayüzü (local / cloud BAdI sınırı)
+    budgetJson.ts                  JSON yedek doğrulama, üretim ve tenant kimliği yeniden yazma
+    changes.ts                     Satır bazlı fark çıkarıcı (evb_apply_changes RPC girişi)
+    LocalStorageRepository.ts      Demo / yerel tarayıcı depolama gerçekleştirimi ('evb_v1')
+    PreferencesStore.ts            Cihaza özgü tercihler (Sunum modu, son üye, son hafta)
+    SupabaseRepository.ts          Faz 2a bulut deposu (atomik RPC + RLS)
+  cloud/
+    supabaseClient.ts              İstemci oluşturucu (env yoksa null → Demo modu)
+    householdService.ts            E-posta OTP / Google girişi ve hane üyelik RPC'leri
   assistant/
-    AssistantService.ts            Asistan arayüzü (Faz 2'de LlmAssistant ile değiştirilecek sınır)
+    AssistantService.ts            Asistan arayüzü (Faz 3'te LlmAssistant ile değiştirilecek sınır)
     intents.ts                     Türkçe anahtar kelime tabanlı niyet eşleme ve simülasyon parametre çıkarıcı
-    RuleBasedAssistant.ts          Faz 1 kural tabanlı Bütçe Koçu gerçekleştirimi (LLM çağrısı yok)
+    RuleBasedAssistant.ts          Kural tabanlı Bütçe Koçu gerçekleştirimi (LLM çağrısı yok)
   seed/
     goldenSeed.ts                  Aralık 2026 Aksel Ailesi altın örnek verisi ve boş hane başlatıcısı
 
 state/
-  BudgetProvider.tsx               Tek React Context; BudgetRepository ve AssistantService'i özelliklere sağlar
+  AuthGate.tsx                     Oturum, hane kurulumu, yerel→bulut taşıma ve Demo modu bandı
+  BudgetProvider.tsx               Tek React Context; enjekte edilen BudgetRepository ile çalışır
 
 features/                          Feature-First MVC (her özellik: saf View + Controller hook; özellikler birbirini import etmez)
   dashboard/                       Pano (durum kartı, 4 KPI, kategori çubukları, 8 haftalık SVG trend, gizli kayıplar, simülatör)
@@ -46,7 +54,7 @@ features/                          Feature-First MVC (her özellik: saf View + C
   budget/                          Kategori ekleme/düzenleme/silme, limitler ve aylık birikim hedefi
   a3/                              7 kutulu aylık A3 Raporu, 5 Neden, önlem tablosu, kırmızı takip sonuçları ve yatay yazdırma
   assistant/                       "Bütçe Koçu" paneli (masaüstü sol sütun, tablet çekmece, telefon alt sayfa)
-  settings/                        Hane/üye ayarları, JSON yedek dışa/içe aktarma, örnek veri yükleme, motor öz-testi
+  settings/                        Hesap ve Aile, uygulama bilgisi, hane/üye ayarları, JSON yedek, örnek veri, motor öz-testi
 
 shared/ui/                         Ortak erişilebilir UI bileşenleri (Modal, Button, Card, ProgressBar, saf SVG BarChart, Sheet, Drawer, BottomNav, TopBar, TabBar, MobileFabs, QuickAddModal, Toast)
 ```
@@ -58,7 +66,7 @@ shared/ui/                         Ortak erişilebilir UI bileşenleri (Modal, B
 ```bash
 git init
 git add .
-git commit -m "EvBütçe Koçu Faz 1 ilk sürüm"
+git commit -m "EvBütçe Koçu Faz 2a Supabase veri katmanı"
 git branch -M main
 git remote add origin https://github.com/<kullanici-adi>/evbutce-kocu.git
 git push -u origin main
@@ -75,21 +83,43 @@ git push -u origin main
    - **Build command**: `npm run build`
    - **Build output directory**: `dist`
    - **Node version** (isteğe bağlı ortam değişkeni): `NODE_VERSION=20`
-4. **Save and Deploy** düğmesine tıklayın. Uygulama tamamen istemci taraflı olduğu için Faz 1'de hiçbir API anahtarı veya ortam değişkeni gerekmez.
+4. **Save and Deploy** düğmesine tıklayın. Ortam değişkeni girilmezse uygulama otomatik olarak **Demo modu**nda (`LocalStorageRepository`) açılır.
 
 ---
 
-## 4) Faz 2 ve Faz 3 Geçiş Noktaları
+## 4) Faz 2a: Supabase Kurulumu
 
-Mimari, mevcut arayüzleri bozmadan kademeli geçişe hazır tasarlanmıştır:
+### (1) SQL dosyalarının çalıştırılma sırası
+Supabase Dashboard → **SQL Editor** ekranında veritabanı betiklerini sırayla çalıştırın:
+1. `001` — Tablolar (`evb_households`, `evb_household_users`, `evb_members`, `evb_categories`, `evb_transactions`, `evb_countermeasures`, `evb_a3_notes`) ve kısıtlar.
+2. `002` — Satır düzeyi güvenlik (**RLS**) politikaları (`household_id` izolasyonu).
+3. `003` — Atomik RPC fonksiyonları (`evb_my_household`, `evb_create_household`, `evb_join_household`, `evb_regenerate_invite`, `evb_get_household_data`, `evb_apply_changes`, `evb_replace_household_data`).
 
-1. **Kalıcılık (`BudgetRepository` → `SupabaseRepository`)**:
-   - Uygulamada `localStorage` kullanan tek dosya `core/repository/LocalStorageRepository.ts`'dir.
-   - Tüm veri modelleri (`core/types.ts`) çok kiracılı (multi-tenant) geçiş için ilk anahtar olarak `householdId` taşır.
-   - Faz 2'de `core/repository/SupabaseRepository.ts` yazılarak `state/BudgetProvider.tsx` içinde `LocalStorageRepository` yerine enjekte edilir; hiçbir `View` veya `engine` dosyası değişmez.
+### (2) Google provider ve URL ayarı
+1. **Authentication → URL Configuration**:
+   - **Site URL**: Cloudflare Pages yayın adresiniz (ör. `https://evbutce-kocu.pages.dev`).
+   - **Redirect URLs**: Yayın adresinizi ve yerel geliştirme adresinizi (`http://localhost:3000`) ekleyin.
+2. **Authentication → Providers → Google** (isteğe bağlı):
+   - Google Cloud Console'da OAuth 2.0 Web istemcisi oluşturun; Authorized redirect URI olarak Supabase'in gösterdiği `https://<proje-ref>.supabase.co/auth/v1/callback` adresini girin.
+   - Client ID ve Client Secret değerlerini Supabase Google sağlayıcısına yapıştırıp etkinleştirin.
 
-2. **Akıllı Asistan (`AssistantService` → `LlmAssistant` + Cloudflare Pages Functions)**:
-   - Asistan arayüzü `core/assistant/AssistantService.ts` (`greet`, `alerts`, `answer`) olarak soyutlanmıştır.
-   - Faz 2/3'te `core/assistant/LlmAssistant.ts` oluşturulur ve istemci doğrudan LLM API'sine değil, aynı domain altındaki **Cloudflare Pages Function** uç noktasına (`/api/coach`) istek atar.
-   - Tüm LLM ve Supabase servis anahtarları yalnızca Cloudflare Pages ortam değişkenlerinde (sunucu tarafında) tutulur; istemci paketine asla gömülmez.
-   - Faz 3'te geçmiş işlemler ve A3 notları için `pgvector` tabanlı anlamsal arama bu sunucu fonksiyonuna eklenir.
+### (3) Cloudflare derleme (Build) değişkenleri
+Cloudflare Pages → **Settings → Environment variables** bölümüne şu değişkenleri ekleyin ve yeniden derleyin:
+- `VITE_SUPABASE_URL` — Supabase Proje URL'si (`https://<proje-ref>.supabase.co`).
+- `VITE_SUPABASE_ANON_KEY` — Supabase **anon / public** anahtarı.
+- `VITE_AUTH_GOOGLE=1` — *(İsteğe bağlı)* Yalnızca yukarıdaki Google OAuth kurulumu tamamlandıysa ekleyin; eklenmezse giriş ekranında yalnız e-posta kodu gösterilir.
+
+### (3b) E-posta kodu için şablon ayarı (`{{ .Token }}`)
+E-posta ile 6 haneli tek kullanımlık kod (OTP) girişinin çalışması için **Authentication → Email Templates** ekranında hem **Confirm signup** hem de **Magic Link** şablonlarının gövdesine `{{ .Token }}` yer tutucusunu ekleyin (ör. `Giriş kodunuz: <strong>{{ .Token }}</strong>`). Not: Supabase'in ücretsiz yerleşik e-posta servisi saatte 2 e-posta ile sınırlıdır ve yalnızca projenin ekip üyelerine gönderir; geniş kullanım için özel SMTP tanımlanmalıdır.
+
+### (4) Güvenlik notu — `service_role` anahtarı ASLA kullanılmaz
+Tarayıcıya derlenen `VITE_*` değişkenlerine **ASLA** `service_role` (veya `sb_secret_...`) anahtarı koymayın. `service_role` anahtarı RLS'yi atlar ve tüm hanelerin verisine erişim verir. İstemci uygulaması yalnızca `anon` anahtarını kullanır; tüm veri izolasyonu ve yetki kontrolü veritabanındaki RLS politikaları ve RPC fonksiyonları tarafından sağlanır.
+
+---
+
+## 5) Faz 3 Geçiş Noktaları
+
+- **Akıllı Asistan (`AssistantService` → `LlmAssistant` + Cloudflare Pages Functions)**:
+  - Asistan arayüzü `core/assistant/AssistantService.ts` (`greet`, `alerts`, `answer`) olarak soyutlanmıştır.
+  - Faz 3'te `core/assistant/LlmAssistant.ts` oluşturulur ve istemci doğrudan LLM API'sine değil, aynı domain altındaki **Cloudflare Pages Function** uç noktasına (`/api/coach`) istek atar.
+  - LLM anahtarları ve `pgvector` tabanlı anlamsal arama yalnızca sunucu fonksiyonunda tutulur; istemci paketine asla gömülmez.

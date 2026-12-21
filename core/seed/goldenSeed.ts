@@ -6,8 +6,11 @@ export const GOLDEN_SEED_HOUSEHOLD_ID = 'seed-aksel-2026';
 export const GOLDEN_SEED_TODAY = '2026-12-14';
 export const GOLDEN_SEED_MONTH = '2026-12';
 
+// Faz 2a: Örnek veri tanıması hane kimliğine DEĞİL, üye kimliğine bakar.
+// Bulutta hane kimliğini sunucu atar; eski kontrol sessizce bozulurdu.
+// 'syn-m-cemil' → sınıftaki sentetik veri de örnek veri sayılır ("bugün" 14.12.2026'ya sabitlenir).
 export function isGoldenSeedData(data: BudgetData): boolean {
-  return data.household.id === GOLDEN_SEED_HOUSEHOLD_ID;
+  return data.members.some((m) => m.id === 'seed-member-cemil' || m.id === 'syn-m-cemil');
 }
 
 function makeId(): string {

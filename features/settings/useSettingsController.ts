@@ -4,11 +4,13 @@ import { runEngineSelfTests, SelfTestRow } from '../../core/engine/selfTest';
 import { minorToMajorInt, parseTryToMinor } from '../../core/money';
 import { t } from '../../i18n/t';
 import { BUILD_INFO, formatBuildTime } from '../../shared/buildInfo';
+import { useAccount } from '../../state/AuthGate';
 import { useBudget } from '../../state/BudgetProvider';
 
 export function useSettingsController() {
   const {
     data,
+    repositoryMode,
     updateHousehold,
     addMember,
     removeMember,
@@ -18,6 +20,7 @@ export function useSettingsController() {
     clearAll,
     showToast,
   } = useBudget();
+  const account = useAccount();
 
   const [householdName, setHouseholdName] = useState(data.household.name);
   const [savingsGoalInput, setSavingsGoalInput] = useState(
@@ -25,6 +28,10 @@ export function useSettingsController() {
   );
   const [newMemberName, setNewMemberName] = useState('');
   const [clearModalOpen, setClearModalOpen] = useState(false);
+  const [seedModalOpen, setSeedModalOpen] = useState(false);
+  const [regenerateModalOpen, setRegenerateModalOpen] = useState(false);
+  const [copiedInvite, setCopiedInvite] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
   const [testResults, setTestResults] = useState<SelfTestRow[] | null>(null);
 
   useEffect(() => {
@@ -75,7 +82,7 @@ export function useSettingsController() {
     }
     try {
       const text = await file.text();
-      const ok = importJson(text);
+      const ok = await importJson(text);
       if (ok) {
         showToast(t('settings.importSuccessToast'));
       } else {
@@ -86,15 +93,62 @@ export function useSettingsController() {
     }
   };
 
-  const handleLoadSeed = () => {
-    loadSeed();
-    showToast(t('settings.seedLoadedToast'), 'info');
+  const handleRequestLoadSeed = () => {
+    if (repositoryMode === 'cloud') {
+      setSeedModalOpen(true);
+      return;
+    }
+    void handleConfirmLoadSeed();
   };
 
-  const handleConfirmClearAll = () => {
-    clearAll();
+  const handleConfirmLoadSeed = async () => {
+    setSeedModalOpen(false);
+    const ok = await loadSeed();
+    if (ok) {
+      showToast(t('settings.seedLoadedToast'), 'info');
+    }
+  };
+
+  const handleConfirmClearAll = async () => {
     setClearModalOpen(false);
-    showToast(t('settings.clearedToast'), 'info');
+    const ok = await clearAll();
+    if (ok) {
+      showToast(t('settings.clearedToast'), 'info');
+    }
+  };
+
+  const handleCopyInvite = async () => {
+    const code = account.household?.inviteCode;
+    if (!code) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedInvite(true);
+      showToast(t('account.copied'));
+      window.setTimeout(() => setCopiedInvite(false), 2000);
+    } catch {
+      showToast(t('auth.errGeneric'), 'error');
+    }
+  };
+
+  const handleConfirmRegenerateInvite = async () => {
+    setRegenerating(true);
+    try {
+      const next = await account.regenerateInvite();
+      setRegenerateModalOpen(false);
+      if (next) {
+        showToast(t('account.regeneratedToast'));
+      }
+    } catch {
+      showToast(t('auth.errGeneric'), 'error');
+    } finally {
+      setRegenerating(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    await account.signOut();
   };
 
   const handleRunSelfTests = () => {
@@ -119,6 +173,18 @@ export function useSettingsController() {
   }, []);
 
   return {
+    repositoryMode,
+    accountEmail: account.email,
+    accountHouseholdName: data.household.name,
+    accountRole: account.household?.role ?? null,
+    inviteCode: account.household?.inviteCode ?? null,
+    copiedInvite,
+    handleCopyInvite,
+    regenerateModalOpen,
+    setRegenerateModalOpen,
+    regenerating,
+    handleConfirmRegenerateInvite,
+    handleSignOut,
     buildInfo,
     householdName,
     setHouseholdName,
@@ -132,7 +198,10 @@ export function useSettingsController() {
     handleRemoveMember,
     handleExportJson,
     handleImportFile,
-    handleLoadSeed,
+    seedModalOpen,
+    setSeedModalOpen,
+    handleRequestLoadSeed,
+    handleConfirmLoadSeed,
     clearModalOpen,
     setClearModalOpen,
     handleConfirmClearAll,
